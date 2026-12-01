@@ -611,6 +611,22 @@
           r.readAsDataURL(file);
         });
       }
+      // 앱 안 확인 창 — 브라우저 기본 confirm 은 주소가 뜨고 화면마다 모양이 달라서 하나로 통일했다(12-01)
+      // 열린 모달 위에 따로 띄우므로 모달 안 입력이 지워지지 않는다. 기본 초점은 '취소'(실수로 Enter 눌러도 안 지워지게)
+      function appConfirm(msg, { ok="삭제", danger=true } = {}) {
+        return new Promise(resolve => {
+          document.getElementById("app-confirm")?.remove();
+          const prev = document.activeElement, el = document.createElement("div");
+          el.id = "app-confirm"; el.setAttribute("role","alertdialog"); el.setAttribute("aria-modal","true");
+          el.style.cssText = "position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:rgba(26,26,46,0.45);padding:1rem;";
+          el.innerHTML = `<div class="paper-panel w-full max-w-sm p-5 shadow-2xl"><p class="whitespace-pre-line break-words text-base leading-relaxed text-deep">${escapeHtml(msg)}</p><div class="mt-5 grid grid-cols-2 gap-2"><button type="button" class="btn-ghost" data-ac="0">취소</button><button type="button" class="btn-primary" data-ac="1"${danger?' style="background:#e74c3c"':''}>${escapeHtml(ok)}</button></div></div>`;
+          const done = v => { el.remove(); document.removeEventListener("keydown", key, true); try { prev?.focus?.(); } catch {} resolve(v); };
+          const key = e => { if (e.key==="Escape") { e.preventDefault(); e.stopPropagation(); done(false); } };
+          el.addEventListener("click", e => { e.stopPropagation(); const b = e.target.closest("[data-ac]"); if (b) done(b.dataset.ac==="1"); else if (e.target===el) done(false); });
+          document.addEventListener("keydown", key, true);
+          document.body.appendChild(el); el.querySelector('[data-ac="0"]').focus();
+        });
+      }
       function showToast(msg) {
         toastMessage = msg;
         if (toastTimer) clearTimeout(toastTimer);
@@ -840,13 +856,13 @@
         await loadMeetingPosts(eventId); return true;
       }
       async function deleteMeetingPost(postId, eventId) {
-        if (!currentMemberId||!confirm("기록을 삭제하시겠습니까?")) return false;
+        if (!currentMemberId||!(await appConfirm("이 기록을 삭제할까요?"))) return false;
         if (!applied(await sb.from("meeting_posts").delete().eq("id",postId).eq("member_id",currentMemberId).select())) return false;
         await loadMeetingPosts(eventId); return true;
       }
       async function deleteMeetingEvent(eventId) {
         if (!isAdminAuthed) { showToast("모임 삭제는 설정 탭에서 관리자 로그인 후 가능합니다."); return false; }
-        if (!confirm("모임 기록 전체를 삭제하시겠습니까? 하위 기록도 모두 삭제됩니다.")) return false;
+        if (!(await appConfirm("이 모임을 통째로 삭제할까요?\n안에 남긴 기록도 모두 지워집니다."))) return false;
         const res = await sb.from("meeting_events").delete().eq("id",eventId).select();
         if (!applied(res)) { showToast(res.error ? "삭제 실패: "+res.error.message : "삭제되지 않았습니다. 관리자 권한을 확인해주세요."); return false; }
         await loadAllMeetingData(); return true;
@@ -1700,7 +1716,7 @@
       };
       window.deleteSentence=async function(c,mid){
         if(mid!==currentMemberId){alert('자신의 문장만 삭제할 수 있습니다.');return;}
-        if(!confirm('이 문장을 삭제하시겠습니까?'))return;
+        if(!(await appConfirm('이 문장을 삭제할까요?')))return;
         const sel=cache.books.find(b=>b.id===currentBookId);if(!sel)return;
         // 빈 문자열을 넘기면 서버가 해당 셀을 지우고 완료일도 함께 정리한다
         try{ await saveSentenceRemote(sel,c,mid,''); }
@@ -1710,7 +1726,7 @@
       window.confirmDeleteBook=async function(bookId){
         if(currentMemberId!=='chloe')return;
         const book=cache.books.find(b=>b.id===bookId);if(!book)return;
-        if(!confirm(`"${book.title}" 책을 삭제하시겠습니까?`))return;
+        if(!(await appConfirm(`《${book.title}》 책을 삭제할까요?\n이 책에 남긴 문장도 함께 지워집니다.`)))return;
         if(!applied(await sb.from("books").delete().eq("id",bookId).select())){showToast("책을 삭제하지 못했습니다. 권한을 확인해주세요.");renderApp();return;}
         await refreshFromDb();showToast(`"${book.title}" 삭제됐습니다.`);renderApp();
       };
@@ -1866,7 +1882,7 @@
             const c=candidatesCache.find(x=>x.id===(d.peekPick||d.peekDel));
             if(!c||c.proposed_by!==currentMemberId)return;
             if(d.peekDel){
-              if(!confirm(`《${c.title}》을(를) 후보에서 뺄까요? 남겨진 신호도 함께 지워집니다.`))return;
+              if(!(await appConfirm(`《${c.title}》을(를) 후보에서 뺄까요?\n남겨진 신호도 함께 지워집니다.`,{ok:"빼기"})))return;
               if(!applied(await sb.from("book_candidates").delete().eq("id",c.id).select())){showToast("빼지 못했어요.");return;}
               await loadCandidates();renderApp();return;
             }
@@ -1878,7 +1894,7 @@
             if(!b||!isGuideFor(b))return alert("길잡이만 최종 문장을 선택할 수 있습니다.");
             const mid=pickEl.getAttribute("data-member"), ch=parseInt(pickEl.getAttribute("data-chapter"),10);
             const txt=(b.chapters[ch]?.[mid]||"").trim(); if(!txt)return;
-            if(!confirm(`${memberNameById(mid)}님의 Chapter ${ch} 문장을 「올해의 문장」으로 선정할까요?\n\n"${txt}"`))return;
+            if(!(await appConfirm(`${memberNameById(mid)}님의 Chapter ${ch} 문장을 「올해의 문장」으로 선정할까요?\n\n"${txt}"`,{ok:"선정",danger:false})))return;
             if(await selectFinalSentence(b,mid,ch)){closeModal();showToast("올해의 문장이 선정되었습니다.");renderApp();}
             return;
           }
@@ -1900,7 +1916,7 @@
             return;
           }
           const editBtn2=t.closest('.edit-btn');if(editBtn2){openModal('edit-reading',{id:editBtn2.dataset.readingId});return;}
-          const delBtn2=t.closest('.delete-btn');if(delBtn2){if(confirm('정말로 삭제하시겠습니까?')){const idx=dailyReadingsCache.findIndex(x=>x.id===delBtn2.dataset.readingId);if(idx>-1){dailyReadingsCache.splice(idx,1);renderDailyReadingComments();}deleteDailyReading(delBtn2.dataset.readingId).then(ok=>{if(!ok){showToast('삭제하지 못했습니다. 잠시 후 다시 시도해주세요.');loadDailyReadings().then(()=>renderApp());}});}return;}
+          const delBtn2=t.closest('.delete-btn');if(delBtn2){if(await appConfirm('이 글을 삭제할까요?')){const idx=dailyReadingsCache.findIndex(x=>x.id===delBtn2.dataset.readingId);if(idx>-1){dailyReadingsCache.splice(idx,1);renderDailyReadingComments();}deleteDailyReading(delBtn2.dataset.readingId).then(ok=>{if(!ok){showToast('삭제하지 못했습니다. 잠시 후 다시 시도해주세요.');loadDailyReadings().then(()=>renderApp());}});}return;}
         });
 
         // Long press handler for reaction chips
