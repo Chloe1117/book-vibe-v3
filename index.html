@@ -927,6 +927,11 @@
           const opts=cache.books.map(b=>`<option value="${b.id}">${escapeHtml(b.title)}</option>`).join("");
           content.innerHTML=`<div class="paper-panel w-full max-w-sm rounded-2xl border border-deep/12 p-5 shadow-2xl mx-4"><div class="mb-4 flex items-center justify-between"><h2 class="font-serif text-xl text-deep">새 모임 기록</h2><button class="btn-ghost !px-2.5 !py-1 !text-xs" data-close-modal="1">닫기</button></div><form id="form-new-meeting-event" class="grid gap-3"><div><label class="text-xs text-deep/60">읽은 책</label><select class="input-field mt-1" name="bookId"><option value="">책 미지정</option>${opts}</select></div><div><label class="text-xs text-deep/60">모임 날짜</label><input class="input-field mt-1" type="date" name="meetingDate" required/></div><div><label class="text-xs text-deep/60">장소</label><input class="input-field mt-1" type="text" name="location" placeholder="예: 성수동 카페 북바이브" required/></div><button class="btn-primary w-full">모임 만들기</button></form></div>`;
 
+        } else if (type==="edit-reading") {
+          // 오늘의 읽기 수정 — 브라우저 기본 prompt 는 주소가 뜨고 입력칸이 좁아서 앱 안 창으로 바꿨다(12-01)
+          const r=dailyReadingsCache.find(x=>x.id===meta.id), v=r?.content||"";
+          content.innerHTML=`<div class="paper-panel w-full max-w-md rounded-2xl border border-deep/12 p-5 shadow-2xl" style="width:calc(100vw - 2rem)"><div class="mb-3 flex items-center justify-between"><h2 class="font-serif text-lg font-bold text-deep">오늘의 읽기 수정</h2><button type="button" class="btn-ghost !px-2.5 !py-1 !text-xs" data-close-modal="1">닫기</button></div><form id="form-edit-reading" class="grid gap-2"><input type="hidden" name="readingId" value="${escapeHtml(meta.id||"")}"><textarea id="edit-reading-input" name="content" rows="4" maxlength="${DAILY_MAX_LEN}" required class="input-field w-full resize-none text-base leading-relaxed">${escapeHtml(v)}</textarea><p class="text-right text-xs text-deep/50"><span id="edit-reading-count">${v.length}/${DAILY_MAX_LEN}</span></p><div class="grid grid-cols-2 gap-2"><button type="button" class="btn-ghost" data-close-modal="1">취소</button><button type="submit" class="btn-primary">저장</button></div></form></div>`;
+          setTimeout(()=>{const ta=document.getElementById("edit-reading-input");if(ta){ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);}},50);
         } else if (type==="advent") {
           content.innerHTML=renderAdventModal(meta.day);
         } else if (type==="book-detail") {
@@ -1894,7 +1899,7 @@
             handleReactionToggle(chipEl.dataset.readingId,chipEl.dataset.emoji);
             return;
           }
-          const editBtn2=t.closest('.edit-btn');if(editBtn2){const nc=prompt('내용을 수정하세요:',editBtn2.dataset.content);if(nc!==null){const r=dailyReadingsCache.find(x=>x.id===editBtn2.dataset.readingId);if(r){r.content=nc.trim();renderDailyReadingComments();}editDailyReading(editBtn2.dataset.readingId,nc).then(ok=>{if(ok)setTimeout(()=>loadDailyReadings().then(()=>renderDailyReadingComments()),500);else{showToast('수정하지 못했습니다. 잠시 후 다시 시도해주세요.');loadDailyReadings().then(()=>renderApp());}});}return;}
+          const editBtn2=t.closest('.edit-btn');if(editBtn2){openModal('edit-reading',{id:editBtn2.dataset.readingId});return;}
           const delBtn2=t.closest('.delete-btn');if(delBtn2){if(confirm('정말로 삭제하시겠습니까?')){const idx=dailyReadingsCache.findIndex(x=>x.id===delBtn2.dataset.readingId);if(idx>-1){dailyReadingsCache.splice(idx,1);renderDailyReadingComments();}deleteDailyReading(delBtn2.dataset.readingId).then(ok=>{if(!ok){showToast('삭제하지 못했습니다. 잠시 후 다시 시도해주세요.');loadDailyReadings().then(()=>renderApp());}});}return;}
         });
 
@@ -1958,9 +1963,14 @@
         document.addEventListener("input",(e)=>{
           // NEXT BOOK 1단계 카드(인라인 폼)의 입력은 재렌더에 날아가지 않게 peekDraft 에 담아 둔다
           if(e.target?.form?.id==="form-propose-candidates"&&e.target.closest("section")&&e.target.name){peekDraft[e.target.name]=e.target.value;return;}
+          if(e.target?.id==="edit-reading-input"){const c=document.getElementById("edit-reading-count");if(c)c.textContent=`${e.target.value.length}/${DAILY_MAX_LEN}`;return;}
           if(e.target?.id!=="daily-reading-input")return;
           const el=document.getElementById("daily-reading-count");
           if(el)el.textContent=`${e.target.value.length}/${DAILY_MAX_LEN}`;
+        });
+
+        document.addEventListener("keydown",(e)=>{
+          if(e.target?.id==="edit-reading-input"&&e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();e.target.form?.requestSubmit();}
         });
 
         document.addEventListener("change",(e)=>{
@@ -2017,6 +2027,16 @@
               // 확정 → 바로 챕터별 일정 설정으로 이어준다(길잡이가 자기 책 일정을 직접 정한다)
               if(slot){openModal("schedule-settings",{bookId:slot.id});showToast("등록됐어요. 챕터별 목표일을 정해 주세요.");}
               else closeModal();
+              return;
+            }
+            if(form.id==="form-edit-reading"){
+              const id=form.elements.namedItem("readingId").value, nc=(form.elements.namedItem("content").value||"").trim();
+              if(!nc){showToast("내용을 입력해 주세요.");renderApp();return;}
+              const btn=form.querySelector('[type="submit"]');if(btn){btn.disabled=true;btn.textContent="저장 중…";}
+              if(!(await editDailyReading(id,nc))){if(btn){btn.disabled=false;btn.textContent="저장";}showToast("수정하지 못했습니다. 잠시 후 다시 시도해주세요.");renderApp();return;}
+              const r=dailyReadingsCache.find(x=>x.id===id);if(r)r.content=nc;
+              closeModal();showToast("수정했어요.");renderApp();
+              loadDailyReadings().then(()=>renderDailyReadingComments());
               return;
             }
             if(form.id==="form-new-meeting-event"){
