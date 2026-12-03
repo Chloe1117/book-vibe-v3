@@ -55,7 +55,7 @@
       #modal-overlay { position: fixed; inset: 0; z-index: 9999; display: none; align-items: center; justify-content: center; background: rgba(26, 26, 46, 0.6); pointer-events: none; backdrop-filter: blur(8px); }
       #modal-overlay:not(.hidden) { display: flex; pointer-events: auto; }
       #modal-content { pointer-events: auto; position: relative; z-index: 10000; }
-      .toast { position: fixed; left: 50%; bottom: 5.5rem; transform: translateX(-50%); z-index: 80; background: linear-gradient(135deg, #6c5ce7 0%, #a29bfe 100%); color: #ffffff; border-radius: 999px; padding: 0.75rem 1.25rem; font-size: 0.85rem; box-shadow: 0 8px 24px rgba(108, 92, 231, 0.4); }
+      .toast { position: fixed; left: 50%; bottom: 5.5rem; transform: translateX(-50%); z-index: 10001; background: linear-gradient(135deg, #6c5ce7 0%, #a29bfe 100%); color: #ffffff; border-radius: 999px; padding: 0.75rem 1.25rem; font-size: 0.85rem; box-shadow: 0 8px 24px rgba(108, 92, 231, 0.4); }
       .guide-badge { display: inline-flex; align-items: center; gap: 0.3rem; border-radius: 999px; padding: 0.3rem 0.75rem; font-size: 0.75rem; background: linear-gradient(135deg, rgba(108, 92, 231, 0.1) 0%, rgba(162, 155, 254, 0.1) 100%); color: #6c5ce7; border: 1px solid rgba(108, 92, 231, 0.3); }
       .color-soft-blue { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); } .color-pale-green { background: linear-gradient(135deg, #00b894 0%, #00cec9 100%); } .color-light-peach { background: linear-gradient(135deg, #fd79a8 0%, #e84393 100%); } .color-lavender { background: linear-gradient(135deg, #a29bfe 0%, #6c5ce7 100%); } .color-soft-coral { background: linear-gradient(135deg, #ff7675 0%, #d63031 100%); } .color-mint-green { background: linear-gradient(135deg, #55efc4 0%, #00b894 100%); } .color-sky-blue { background: linear-gradient(135deg, #74b9ff 0%, #0984e3 100%); } .color-warm-yellow { background: linear-gradient(135deg, #ffeaa7 0%, #fdcb6e 100%); } .color-blush-pink { background: linear-gradient(135deg, #fd79a8 0%, #fdcb6e 100%); } .color-periwinkle { background: linear-gradient(135deg, #6c5ce7 0%, #74b9ff 100%); }
       .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
@@ -649,9 +649,82 @@
         document.addEventListener("keydown", key, true);
         document.body.appendChild(el); el.querySelector("[data-rx-close]").focus();
       }
+      // 앱 안 알림창 — 브라우저 기본 alert 대체(12-03). 이미 떠 있으면 내용만 덧붙인다(연속 알림이 겹치지 않게)
+      function appAlert(msg) {
+        const cur = document.getElementById("app-alert");
+        if (cur) { const p = cur.querySelector("[data-aa-msg]"); if (p && !p.textContent.split("\n").includes(String(msg))) p.textContent += "\n" + msg; return Promise.resolve(); }
+        return new Promise(resolve => {
+          const prev = document.activeElement, el = document.createElement("div");
+          el.id = "app-alert"; el.setAttribute("role","alertdialog"); el.setAttribute("aria-modal","true");
+          el.style.cssText = "position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:rgba(26,26,46,0.45);padding:1rem;";
+          el.innerHTML = `<div class="paper-panel w-full max-w-sm p-5 shadow-2xl"><p data-aa-msg class="whitespace-pre-line break-words text-base leading-relaxed text-deep"></p><div class="mt-5"><button type="button" class="btn-primary w-full" data-aa-ok="1">확인</button></div></div>`;
+          el.querySelector("[data-aa-msg]").textContent = String(msg);
+          const done = () => { el.remove(); document.removeEventListener("keydown", key, true); try { prev?.focus?.(); } catch {} resolve(); };
+          const key = e => { if (e.key==="Escape"||e.key==="Enter") { e.preventDefault(); e.stopPropagation(); done(); } };
+          el.addEventListener("click", e => { e.stopPropagation(); if (e.target===el || e.target.closest("[data-aa-ok]")) done(); });
+          document.addEventListener("keydown", key, true);
+          document.body.appendChild(el); el.querySelector("[data-aa-ok]").focus();
+        });
+      }
+      // 연타 방지 — 같은 저장이 끝나기 전 두 번째 누름은 무시한다. 재렌더로 버튼이 새로 그려져도 key 로 막는다(12-03)
+      const inflight = new Set();
+      async function withBusy(key, btn, fn, label="저장 중…") {
+        if (inflight.has(key)) return;
+        inflight.add(key);
+        const orig = btn?.textContent; if (btn) { btn.disabled = true; if (label) btn.textContent = label; }
+        try { return await fn(); }
+        finally { inflight.delete(key); if (btn?.isConnected) { btn.disabled = false; btn.textContent = orig; } }
+      }
+      // 쓰던 글 보존 — 다른 멤버의 저장(realtime)으로 화면 전체를 다시 그려도 입력 중인 글·수정 모드·포커스를 되살린다(12-03)
+      // 내 동작 뒤의 renderApp 에는 쓰지 않는다(저장 후 비운 입력이 되살아나면 안 되므로) — realtime 경로 전용
+      const uiKey = el => el.id ? "#"+el.id : (el.form?.id && el.name ? el.form.id+"|"+el.name+(el.type==="radio"?"|"+el.value:"") : null);
+      function uiFind(k) {
+        if (k.startsWith("#")) return document.getElementById(k.slice(1));
+        const [fid,name,val] = k.split("|"), f = document.getElementById(fid); if (!f) return null;
+        return [...f.elements].find(x => x.name===name && (val===undefined || x.value===val)) || null;
+      }
+      function snapUi() {
+        const root = document.getElementById("app-root"); if (!root) return null;
+        const vals = [];
+        root.querySelectorAll("textarea,input,select").forEach(el => {
+          if (["file","hidden","submit","button","reset"].includes(el.type)) return;
+          const k = uiKey(el); if (!k) return;
+          vals.push([k, (el.type==="checkbox"||el.type==="radio") ? el.checked : el.value]);
+        });
+        const edits = [...root.querySelectorAll("li[data-chapter][data-member]")].filter(li => li.querySelector(".sentence-edit:not(.hidden)")).map(li => [li.dataset.chapter, li.dataset.member]);
+        const forms = [...root.querySelectorAll(".meeting-add-form[id]")].map(f => [f.id, f.style.display]);
+        const a = document.activeElement, fk = a && root.contains(a) ? uiKey(a) : null;
+        return { vals, edits, forms, focus: fk ? { k:fk, s:a.selectionStart, e:a.selectionEnd } : null, y: window.scrollY };
+      }
+      function restoreUi(st) {
+        if (!st) return;
+        st.edits.forEach(([c,m]) => { const li = document.querySelector(`[data-chapter="${c}"][data-member="${m}"]`); if (li) { li.querySelector(".sentence-view")?.classList.add("hidden"); li.querySelector(".sentence-edit")?.classList.remove("hidden"); } });
+        st.forms.forEach(([id,d]) => { const f = document.getElementById(id); if (f) f.style.display = d; });
+        st.vals.forEach(([k,v]) => {
+          const el = uiFind(k); if (!el) return;
+          if (typeof v === "boolean") { el.checked = v; return; }
+          if (el.value !== v) { el.value = v; el.dispatchEvent(new Event("input", { bubbles:true })); }
+        });
+        if (st.focus) { const el = uiFind(st.focus.k); if (el) { try { el.focus({ preventScroll:true }); if (st.focus.s!=null) el.setSelectionRange(st.focus.s, st.focus.e); } catch {} } }
+        if (Math.abs(window.scrollY - st.y) > 2) window.scrollTo(0, st.y);
+      }
+      function renderAppKeep() { const st = snapUi(); renderApp(); restoreUi(st); }
+      // 오늘의 읽기 실시간 — 남이 쓴 글·반응이 새로고침 없이 보이게. 앱으로 돌아올 때도 한 번 다시 읽는다(realtime 이 끊긴 폰 대비)
+      let dailyRtTimer = null;
+      function scheduleDailyRefresh() {
+        clearTimeout(dailyRtTimer);
+        dailyRtTimer = setTimeout(async () => {
+          if (!isGatePassed || !currentMemberId) return;
+          await loadDailyReadings();
+          if (currentTab==="reading") renderDailyReadingComments();
+        }, 300);
+      }
       function showToast(msg) {
         toastMessage = msg;
         if (toastTimer) clearTimeout(toastTimer);
+        // 바로 보이게 노드를 직접 넣는다(예전엔 다음 renderApp 때까지 안 보였다). 이후 renderApp 이 같은 자리에 다시 그린다
+        const root = document.getElementById("app-root");
+        if (root) { let t = document.querySelector(".toast"); if (!t) { t = document.createElement("div"); t.className = "toast"; root.appendChild(t); } t.textContent = msg; }
         // 토스트가 사라질 때 전체를 다시 그리면 화면이 한 번 더 깜빡인다 — 토스트 노드만 제거한다
         toastTimer = setTimeout(() => { toastMessage=""; document.querySelector('.toast')?.remove(); }, 2300);
       }
@@ -685,14 +758,14 @@
       }
       async function handleImageUpload(event, max=5) {
         const files = Array.from(event.target.files);
-        if (files.length > max) { alert(`최대 ${max}개의 사진만 업로드할 수 있습니다.`); return []; }
+        if (files.length > max) { appAlert(`최대 ${max}개의 사진만 업로드할 수 있습니다.`); return []; }
         const urls = [];
         for (let i=0; i<files.length; i++) {
-          if (!files[i].type.startsWith('image/')) { alert('이미지 파일만 업로드할 수 있습니다.'); continue; }
+          if (!files[i].type.startsWith('image/')) { appAlert('이미지 파일만 업로드할 수 있습니다.'); continue; }
           try {
             const c = await compressImage(files[i]);
             urls.push(await uploadImageToSupabase(c, `${currentMemberId}_${Date.now()}_${i}.jpg`));
-          } catch(e) { console.error(e); alert(`이미지 ${i+1} 업로드 실패`); }
+          } catch(e) { console.error(e); appAlert(`이미지 ${i+1} 업로드 실패`); }
         }
         return urls;
       }
@@ -945,12 +1018,16 @@
         clearTimeout(debounceTimer);
         debounceTimer = setTimeout(async()=>{
           if (Date.now() < suppressRefreshUntil) return;   // 대기 중에 내가 직접 갱신했으면 취소
-          try{await refreshFromDb();renderApp();}catch(e){renderApp();}
+          try{await refreshFromDb();renderAppKeep();}catch(e){renderAppKeep();}
         },140);
       }
       function subscribeRealtime() {
         if (rtChannel) sb.removeChannel(rtChannel);
-        rtChannel = sb.channel("bookvibe-live").on("postgres_changes",{event:"*",schema:"public",table:"books"},scheduleRefresh).subscribe();
+        rtChannel = sb.channel("bookvibe-live")
+          .on("postgres_changes",{event:"*",schema:"public",table:"books"},scheduleRefresh)
+          .on("postgres_changes",{event:"*",schema:"public",table:"daily_readings"},scheduleDailyRefresh)
+          .on("postgres_changes",{event:"*",schema:"public",table:"reading_reactions"},scheduleDailyRefresh)
+          .subscribe();
       }
 
       // ── 모달 ──
@@ -1727,17 +1804,18 @@
       // 문장 원문은 textarea 에 이미 렌더돼 있으므로 인자로 넘기지 않는다(아포스트로피가 onclick 을 깨뜨린다).
       window.editSentence=function(c,mid){const li=document.querySelector(`[data-chapter="${c}"][data-member="${mid}"]`);if(!li)return;li.querySelector('.sentence-view')?.classList.add('hidden');li.querySelector('.sentence-edit')?.classList.remove('hidden');const ta=li.querySelector(`#edit-${c}-${mid}`);if(ta)ta.focus();};
       window.cancelEdit=function(c,mid){const li=document.querySelector(`[data-chapter="${c}"][data-member="${mid}"]`);if(!li)return;li.querySelector('.sentence-view')?.classList.remove('hidden');li.querySelector('.sentence-edit')?.classList.add('hidden');};
-      window.saveSentence=async function(c,mid){
-        if(mid!==currentMemberId){alert('자신의 문장만 수정할 수 있습니다.');return;}
+      window.saveSentence=function(c,mid){ const li=document.querySelector(`[data-chapter="${c}"][data-member="${mid}"]`); return withBusy(`sent:${c}:${mid}`, li?.querySelector('.sentence-edit button[onclick*="saveSentence"]'), ()=>saveSentenceNow(c,mid)); };
+      async function saveSentenceNow(c,mid){
+        if(mid!==currentMemberId){appAlert('자신의 문장만 수정할 수 있습니다.');return;}
         const li=document.querySelector(`[data-chapter="${c}"][data-member="${mid}"]`);if(!li)return;
-        const val=li.querySelector(`#edit-${c}-${mid}`)?.value?.trim();if(!val){alert('문장을 입력해주세요.');return;}
+        const val=li.querySelector(`#edit-${c}-${mid}`)?.value?.trim();if(!val){appAlert('문장을 입력해주세요.');return;}
         const sel=cache.books.find(b=>b.id===currentBookId);if(!sel)return;
         try{ await saveSentenceRemote(sel,c,mid,val); }
         catch(e){ console.error(e); showToast('저장하지 못했습니다. 잠시 후 다시 시도해주세요.'); renderApp(); return; }
         await refreshFromDb(); showToast('문장이 수정되었습니다.');renderApp();
       };
       window.deleteSentence=async function(c,mid){
-        if(mid!==currentMemberId){alert('자신의 문장만 삭제할 수 있습니다.');return;}
+        if(mid!==currentMemberId){appAlert('자신의 문장만 삭제할 수 있습니다.');return;}
         if(!(await appConfirm('이 문장을 삭제할까요?')))return;
         const sel=cache.books.find(b=>b.id===currentBookId);if(!sel)return;
         // 빈 문자열을 넘기면 서버가 해당 셀을 지우고 완료일도 함께 정리한다
@@ -1819,7 +1897,7 @@
             const s=parseInt(document.getElementById('bulk-start-ch')?.value,10);
             const en=parseInt(document.getElementById('bulk-end-ch')?.value,10);
             const val=document.getElementById('bulk-date')?.value;
-            if(!val||!s||!en||s>en){alert('시작/종료 챕터와 날짜를 올바르게 입력해주세요.');return;}
+            if(!val||!s||!en||s>en){appAlert('시작/종료 챕터와 날짜를 올바르게 입력해주세요.');return;}
             for(let c=s;c<=en;c++){const el=document.getElementById(`schedule-input-${c}`);if(el)el.value=val;}
             return;
           }
@@ -1830,13 +1908,15 @@
           const postBtn=t.closest(".mp-post-btn");
           if(postBtn){
             const eid=postBtn.dataset.eventId;
+            return withBusy("mpost:"+eid,postBtn,async()=>{
             const content=document.getElementById(`post-content-${eid}`)?.value||"";
             const photoInput=document.getElementById(`post-photos-${eid}`);
             let photoUrls=[];
             if(photoInput?.files?.length) photoUrls=await handleImageUpload({target:photoInput},5);
             const ok=await postMeetingPost(eid,content,photoUrls);
             if(ok){showToast("기록이 등록됐습니다!");renderApp();}
-            return;
+            else showToast("등록하지 못했어요. 잠시 후 다시 시도해 주세요.");
+            },"올리는 중…");
           }
           const delPostBtn=t.closest(".mp-delete-btn");
           if(delPostBtn){const ok=await deleteMeetingPost(delPostBtn.dataset.postId,delPostBtn.dataset.eventId);if(ok){showToast("삭제됐습니다.");renderApp();}return;}
@@ -1860,7 +1940,7 @@
             return;
           }
 
-          if(t.id==="daily-reading-post"){const inp=document.getElementById('daily-reading-input');const ok=await postDailyReading(inp?.value||"");if(ok){if(inp)inp.value="";const cnt=document.getElementById('daily-reading-count');if(cnt)cnt.textContent=`0/${DAILY_MAX_LEN}`;await loadDailyReadings();renderDailyReadingComments();}return;}
+          if(t.id==="daily-reading-post"){await withBusy("daily-post",t,async()=>{const inp=document.getElementById('daily-reading-input');if(!(inp?.value||"").trim())return;const ok=await postDailyReading(inp?.value||"");if(!ok){showToast("올리지 못했어요. 잠시 후 다시 시도해 주세요.");return;}{if(inp)inp.value="";const cnt=document.getElementById('daily-reading-count');if(cnt)cnt.textContent=`0/${DAILY_MAX_LEN}`;await loadDailyReadings();renderDailyReadingComments();}},"올리는 중…");return;}
 
           const closeMBtn=t.closest&&t.closest("[data-close-modal]");if(closeMBtn){closeModal();return renderApp();}
           const openBookEl=t.closest&&t.closest("[data-open-book]");if(openBookEl){openModal("book-detail",{bookId:openBookEl.getAttribute("data-open-book")});return;}
@@ -1913,7 +1993,7 @@
           const pickEl=t.closest&&t.closest("[data-select-final]");
           if(pickEl){
             const b=cache.books.find(x=>x.id===pickEl.getAttribute("data-book"));
-            if(!b||!isGuideFor(b))return alert("길잡이만 최종 문장을 선택할 수 있습니다.");
+            if(!b||!isGuideFor(b))return appAlert("길잡이만 최종 문장을 선택할 수 있습니다.");
             const mid=pickEl.getAttribute("data-member"), ch=parseInt(pickEl.getAttribute("data-chapter"),10);
             const txt=(b.chapters[ch]?.[mid]||"").trim(); if(!txt)return;
             if(!(await appConfirm(`${memberNameById(mid)}님의 Chapter ${ch} 문장을 「올해의 문장」으로 선정할까요?\n\n"${txt}"`,{ok:"선정",danger:false})))return;
@@ -2017,8 +2097,11 @@
           if(e.target?.id==="reading-book-pick"){currentBookId=e.target.value;userPickedBook=true;renderApp();}
         });
 
+        document.addEventListener("visibilitychange",()=>{ if (document.visibilityState==="visible") scheduleDailyRefresh(); });
         document.addEventListener("submit",async(e)=>{
           const form=e.target;if(form.tagName!=="FORM")return;e.preventDefault();
+          const fkey="form:"+(form.id||"?");if(inflight.has(fkey))return;inflight.add(fkey);
+          const fbtn=form.querySelector('button[type="submit"],button:not([type]),input[type="submit"]');if(fbtn)fbtn.disabled=true;
           try{
             if(form.id==="form-propose-candidates"){
               const g=n=>(form.elements.namedItem(n)?.value||"").trim();
@@ -2028,19 +2111,19 @@
               const closeAt=end&&dayjs(end).endOf('day').isAfter(dayjs())?dayjs(end).endOf('day'):dayjs().add(3,'day').endOf('day');
               const round=adding?pr.round:closeAt.add(1,'day').format('YYYY-MM');
               const closes=adding?pr.list[0].closes_at:closeAt.toISOString();
-              if(!adding&&pr?.open){alert("이미 진행 중인 엿보기가 있어요.");return;}
-              if(!adding&&currentMemberId!==nextGuideId()){alert(`이번 후보는 다음 길잡이 ${memberNameById(nextGuideId())}님이 올려요.`);return;}
+              if(!adding&&pr?.open){appAlert("이미 진행 중인 엿보기가 있어요.");return;}
+              if(!adding&&currentMemberId!==nextGuideId()){appAlert(`이번 후보는 다음 길잡이 ${memberNameById(nextGuideId())}님이 올려요.`);return;}
               const rows=[0,1,2].map(i=>({title:g(`title-${i}`),author:g(`author-${i}`),reason:g(`reason-${i}`)})).filter(r=>r.title)
                 .map(r=>({...r,round,closes_at:closes,proposed_by:currentMemberId}));
-              if(!round||!rows.length){alert("대상 달과 후보 제목을 입력해 주세요.");return;}
-              if(!applied(await sb.from("book_candidates").insert(rows).select())){alert("후보를 올리지 못했어요. 잠시 후 다시 시도해 주세요.");return;}
+              if(!round||!rows.length){appAlert("대상 달과 후보 제목을 입력해 주세요.");return;}
+              if(!applied(await sb.from("book_candidates").insert(rows).select())){appAlert("후보를 올리지 못했어요. 잠시 후 다시 시도해 주세요.");return;}
               if(!adding)peekDraft={};
               await loadCandidates();closeModal();showToast(adding?"후보를 추가했어요.":"모두에게 공개했어요! 📚");renderApp();
               return;
             }
             if(form.id==="form-confirm-candidate"){
               const cid=form.elements.namedItem("cid").value, n=parseInt(form.elements.namedItem("totalChapters").value,10);
-              if(!(n>=1&&n<=10)){alert("챕터 수는 1~10 사이로 입력해 주세요.");return;}
+              if(!(n>=1&&n<=10)){appAlert("챕터 수는 1~10 사이로 입력해 주세요.");return;}
               // 화면이 그려진 뒤 누군가 🔖 를 취소했을 수 있다 → 최신 신호·책 목록으로 다시 확인한다
               await Promise.all([loadCandidates(), refreshFromDb()]);
               const c=candidatesCache.find(x=>x.id===cid);
@@ -2055,10 +2138,10 @@
                 const book={...slot,title:c.title,author:c.author||"",coverUrl:"",guideId:c.proposed_by,guide_id:c.proposed_by,
                   totalChapters:n,chapters:alignChaptersToTotal({},n),dropouts:[],completedAt:{},schedules:keepSched,
                   final_sentence_text:"",final_sentence_member_id:"",final_sentence_chapter:null,finalAt:null,is_book_of_the_month:false};
-                try{ await persistBook(book); }catch(err){ console.error(err); alert("책을 등록하지 못했어요. 잠시 후 다시 시도해 주세요."); return; }
+                try{ await persistBook(book); }catch(err){ console.error(err); appAlert("책을 등록하지 못했어요. 잠시 후 다시 시도해 주세요."); return; }
               }
               const now=new Date().toISOString();
-              if(!applied(await sb.from("book_candidates").update({status:"picked",decided_at:now}).eq("id",c.id).select())){alert("확정하지 못했어요. 잠시 후 다시 시도해 주세요.");return;}
+              if(!applied(await sb.from("book_candidates").update({status:"picked",decided_at:now}).eq("id",c.id).select())){appAlert("확정하지 못했어요. 잠시 후 다시 시도해 주세요.");return;}
               await sb.from("book_candidates").update({status:"drawer",decided_at:now}).eq("round",c.round).eq("status","open").select();
               await Promise.all([loadCandidates(), refreshFromDb()]);
               renderApp();celebrate(`다음 책은 《${c.title}》! 📚`);
@@ -2081,7 +2164,7 @@
               const bookId=form.elements.namedItem("bookId").value;
               const meetingDate=form.elements.namedItem("meetingDate").value;
               const location=form.elements.namedItem("location").value;
-              if(!meetingDate||!location.trim()){alert("날짜와 장소를 입력해주세요.");return;}
+              if(!meetingDate||!location.trim()){appAlert("날짜와 장소를 입력해주세요.");return;}
               const ok=await postMeetingEvent({bookId,meetingDate,location});
               if(ok){closeModal();showToast("모임이 등록됐습니다!");renderApp();}
               return;
@@ -2090,13 +2173,13 @@
               const pw=form.elements.namedItem("adminPassword").value;
               const res=await adminLogin(pw);
               if(res.ok){showToast("관리자 인증 완료!");renderApp();}
-              else{alert(res.message||"로그인 실패");}
+              else{appAlert(res.message||"로그인 실패");}
               return;
             }
             if(form.id==="form-schedule-settings"){
               const bookId=form.elements.namedItem("bookId").value, book=cache.books.find(b=>b.id===bookId);if(!book)return;
               // 관리자 + 그 책의 길잡이(자기 책 일정은 길잡이가 직접 정한다 — 11-18)
-              if(currentMemberId!=='chloe'&&!isGuideFor(book)){alert("이 책의 길잡이와 관리자만 일정을 정할 수 있어요.");return;}
+              if(currentMemberId!=='chloe'&&!isGuideFor(book)){appAlert("이 책의 길잡이와 관리자만 일정을 정할 수 있어요.");return;}
               const schedules={};
               const startVal=form.elements.namedItem("startDate")?.value;
               if(startVal)schedules._start=startVal;
@@ -2111,9 +2194,9 @@
               await refreshFromDb();closeModal();return renderApp();
             }
             if(form.id==="form-book-settings"){
-              if(currentMemberId!=='chloe'){alert("관리자 기능에 접근할 수 없습니다.");return;}
+              if(currentMemberId!=='chloe'){appAlert("관리자 기능에 접근할 수 없습니다.");return;}
               const pick=(form.elements.namedItem("bookPick").value||"").trim(), newId=(form.elements.namedItem("bookId").value||"").trim();
-              const tid=(newId||pick||"").trim();if(!/^b\d+$/i.test(tid))return alert("책 ID는 b1, b2 형식으로 입력해주세요.");
+              const tid=(newId||pick||"").trim();if(!/^b\d+$/i.test(tid))return appAlert("책 ID는 b1, b2 형식으로 입력해주세요.");
               const book=ensureBook(tid.toLowerCase());
               book.title=(form.elements.namedItem("title").value||"").trim()||book.title;
               book.author=(form.elements.namedItem("author").value||"").trim();
@@ -2139,7 +2222,8 @@
               if(!wasDone&&bookById(b.id)?.completedAt?.[chapter])showToast(`Chapter ${chapter} 완료! 모두의 문장이 공개됐어요.`);
               return renderApp();
             }
-          }catch(err){alert(err.message||String(err));}
+          }catch(err){appAlert(err.message||String(err));}
+          finally{inflight.delete(fkey);if(fbtn?.isConnected)fbtn.disabled=false;}
         });
       }
 
