@@ -246,6 +246,7 @@
         20% { transform: translate(-50%, -90%) scale(1.5); opacity: 1; }
         100% { transform: translate(calc(-50% + var(--dx, 0px)), -260%) scale(1); opacity: 0; } }
       .reaction-chip.chip-pop { animation: chip-pop 0.35s ease; }
+      .reaction-chip { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
       @keyframes chip-pop { 40% { transform: scale(1.25); } }
       @media (prefers-reduced-motion: reduce) {
         .confetti-piece, .reaction-float { display: none; }
@@ -627,6 +628,27 @@
           document.body.appendChild(el); el.querySelector('[data-ac="0"]').focus();
         });
       }
+      // 반응 남긴 사람 보기 — 브라우저 기본 alert 대신 앱 안 창(12-03). 누른 이모지를 맨 위에, 나머지 반응도 함께 보여 준다
+      function showReactors(readingId, emoji) {
+        const r = dailyReadingsCache.find(x => String(x.id)===String(readingId)); if (!r) return;
+        const rows = r.reading_reactions||[], order = [...REACTION_EMOJIS, ...new Set(rows.map(x => x.emoji))];
+        const ems = [...new Set([emoji, ...order])].filter(e => rows.some(x => x.emoji===e));
+        if (!ems.length) return;
+        const label = e => REACTIONS.find(x => x.emoji===e)?.label || "";
+        const who = x => x.member_id===currentMemberId ? "나" : (x.club_members?.display_name || memberNameById(x.member_id) || "?");
+        const list = ems.map(e => { const ps = rows.filter(x => x.emoji===e);
+          return `<li class="rounded-xl ${e===emoji?"bg-gold/10":"bg-deep/5"} px-3 py-2.5"><div class="flex items-center gap-2"><span class="text-xl leading-none">${e}</span><span class="text-sm font-semibold text-deep">${escapeHtml(label(e))}</span><span class="ml-auto text-xs text-deep/50">${ps.length}명</span></div><div class="mt-2 flex flex-wrap gap-1.5">${ps.map(x => `<span class="rounded-full ${x.member_id===currentMemberId?"bg-deep text-white":"bg-white text-deep"} px-2.5 py-1 text-xs font-medium">${escapeHtml(who(x))}</span>`).join("")}</div></li>`; }).join("");
+        document.getElementById("app-reactors")?.remove();
+        const prev = document.activeElement, el = document.createElement("div");
+        el.id = "app-reactors"; el.setAttribute("role","dialog"); el.setAttribute("aria-modal","true"); el.setAttribute("aria-label","반응 남긴 사람");
+        el.style.cssText = "position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:rgba(26,26,46,0.45);padding:1rem;";
+        el.innerHTML = `<div class="paper-panel w-full max-w-sm p-5 shadow-2xl"><div class="mb-3 flex items-center justify-between"><h2 class="font-serif text-lg font-bold text-deep">누가 반응했을까요</h2><button type="button" class="btn-ghost !px-2.5 !py-1 !text-xs" data-rx-close="1">닫기</button></div><ul class="grid max-h-[60vh] gap-2 overflow-y-auto">${list}</ul><p class="mt-3 text-[11px] text-deep/45">이모지를 짧게 누르면 내 반응을 넣고 뺄 수 있어요</p></div>`;
+        const done = () => { el.remove(); document.removeEventListener("keydown", key, true); try { prev?.focus?.(); } catch {} };
+        const key = e => { if (e.key==="Escape") { e.preventDefault(); e.stopPropagation(); done(); } };
+        el.addEventListener("click", e => { e.stopPropagation(); if (e.target===el || e.target.closest("[data-rx-close]")) done(); });
+        document.addEventListener("keydown", key, true);
+        document.body.appendChild(el); el.querySelector("[data-rx-close]").focus();
+      }
       function showToast(msg) {
         toastMessage = msg;
         if (toastTimer) clearTimeout(toastTimer);
@@ -774,8 +796,8 @@
           const allEmojis = Object.keys(reactions).filter(e => reactions[e] > 0);
           const chips = allEmojis.map(e => {
             const reactors=(r.reading_reactions||[]).filter(x=>x.emoji===e);
-            const names=reactors.map(x=>x.member_id===currentMemberId?`나(${x.club_members?.display_name||'?'})`:x.club_members?.display_name||'?');
-            return `<span class="reaction-chip px-2 py-1 bg-deep/10 rounded-full text-xs flex items-center gap-1 cursor-pointer hover:bg-deep/20" data-emoji="${e}" data-reading-id="${r.id}" data-attribution="${escapeHtml(names.join(', ')+'님이 리액션을 남겼습니다.')}"><span>${e}</span><span class="font-medium">${reactions[e]}</span></span>`;
+            const names=reactors.map(x=>x.member_id===currentMemberId?'나':x.club_members?.display_name||'?');
+            return `<span class="reaction-chip px-2 py-1 bg-deep/10 rounded-full text-xs flex items-center gap-1 cursor-pointer hover:bg-deep/20" data-emoji="${e}" data-reading-id="${r.id}" title="길게 누르면 누가 남겼는지 보여요" aria-label="${escapeHtml(e+' '+names.join(', '))}"><span>${e}</span><span class="font-medium">${reactions[e]}</span></span>`;
           }).join('');
           return `<div class="daily-reading-item p-4 bg-deep/5 rounded-lg" data-reading-id="${r.id}">
             <div class="flex items-start justify-between mb-2">
@@ -1929,13 +1951,14 @@
           if (chip) {
             longPressTarget = chip;
             longPressTimer = setTimeout(() => {
-              const attribution = chip.dataset.attribution;
               longPressAt = Date.now();
-              if (attribution) alert(attribution);
+              showReactors(chip.dataset.readingId, chip.dataset.emoji);
               longPressTarget = null;
             }, LONG_PRESS_DURATION);
           }
         }, { passive: true });
+
+        document.addEventListener('contextmenu', (e) => { if (e.target.closest?.('.reaction-chip')) e.preventDefault(); });
 
         document.addEventListener('touchend', () => {
           if (longPressTimer) {
@@ -1959,9 +1982,8 @@
           if (chip) {
             longPressTarget = chip;
             longPressTimer = setTimeout(() => {
-              const attribution = chip.dataset.attribution;
               longPressAt = Date.now();
-              if (attribution) alert(attribution);
+              showReactors(chip.dataset.readingId, chip.dataset.emoji);
               longPressTarget = null;
             }, LONG_PRESS_DURATION);
           }
