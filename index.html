@@ -709,6 +709,16 @@
         if (st.focus) { const el = uiFind(st.focus.k); if (el) { try { el.focus({ preventScroll:true }); if (st.focus.s!=null) el.setSelectionRange(st.focus.s, st.focus.e); } catch {} } }
         if (Math.abs(window.scrollY - st.y) > 2) window.scrollTo(0, st.y);
       }
+      // 올해의 문장 — 3줄을 실제로 넘는 문장에만 「더 보기」를 보인다(글자 수가 아니라 화면 폭 기준, 12-04)
+      function fitHallQuotes() {
+        // 한 줄만 넘치는 경우(폰에서 짧은 한 문장)는 접지 않고 다 보여 준다 — 더 보기로 한 줄 펼치는 건 수고만 든다
+        document.querySelectorAll(".hall-quote").forEach(q => {
+          const btn = q.nextElementSibling; if (!btn?.matches("[data-hall-more]") || q.dataset.open==="1") return;
+          q.classList.add("is-clamped");
+          const lh = parseFloat(getComputedStyle(q).lineHeight) || 0, fits = q.scrollHeight <= q.clientHeight + lh + 1;
+          q.classList.toggle("is-clamped", !fits); btn.classList.toggle("hidden", fits);
+        });
+      }
       function renderAppKeep() { const st = snapUi(); renderApp(); restoreUi(st); }
       // 오늘의 읽기 실시간 — 남이 쓴 글·반응이 새로고침 없이 보이게. 앱으로 돌아올 때도 한 번 다시 읽는다(realtime 이 끊긴 폰 대비)
       let dailyRtTimer = null;
@@ -1641,8 +1651,9 @@
         if (!hallBooks.length) return html+`<div class="text-center py-16 text-deep/40 italic text-lg">아직 선정된 올해의 문장이 없습니다.</div></main>`;
         hallBooks.forEach(book=>{
           const sn=gn(book.final_sentence_member_id), gName=gn(book.guide_id);
-          const quote=book.final_sentence_member_id?`"${book.final_sentence_text}" by ${sn}`:`"${book.final_sentence_text}"`;
-          html+=`<article class="paper-panel rounded-2xl border border-white/10 p-6 shadow-lg hover:shadow-xl transition-all duration-300 mb-6 bg-gradient-to-br from-white to-gray-50"><div class="flex flex-col sm:flex-row gap-6"><div class="flex-shrink-0 w-36 h-52 mx-auto sm:mx-0"><div class="book-card h-full">${book.coverUrl?`<img src="${escapeHtml(book.coverUrl)}" alt="${escapeHtml(book.title)}" loading="lazy" class="w-full h-full object-cover rounded-xl"/>`:`<div class="book-card-placeholder h-full rounded-xl"><div class="book-title text-sm font-semibold">${escapeHtml(book.title)}</div></div>`}</div></div><div class="flex-1 min-w-0"><h3 class="font-serif text-2xl font-bold text-deep mb-2">${escapeHtml(book.title)}</h3><p class="text-sm text-deep/70 mb-4">${escapeHtml(book.author||"저자 미입력")}</p><div class="bg-gradient-to-r from-gold/10 to-accent/10 rounded-2xl p-6 border border-gold/20"><p class="hall-quote text-xl font-serif text-deep leading-relaxed italic font-medium${quote.length>90?" is-clamped":""}">${escapeHtml(quote)}</p>${quote.length>90?`<button type="button" class="mt-2 text-xs font-semibold text-gold" data-hall-more="1">더 보기 ▼</button>`:""}<p class="mt-4 text-sm text-gold font-medium">길잡이 ${escapeHtml(gName)}가 선정한 최종 문장입니다</p></div></div></div></article>`;
+          const quote=`"${book.final_sentence_text}"`;
+          const byLine=book.final_sentence_member_id?`<p class="mt-2 text-right font-serif text-base italic text-deep/70">— ${escapeHtml(sn)}</p>`:"";
+          html+=`<article class="paper-panel rounded-2xl border border-white/10 p-6 shadow-lg hover:shadow-xl transition-all duration-300 mb-6 bg-gradient-to-br from-white to-gray-50"><div class="flex flex-col sm:flex-row gap-6"><div class="flex-shrink-0 w-36 h-52 mx-auto sm:mx-0"><div class="book-card h-full">${book.coverUrl?`<img src="${escapeHtml(book.coverUrl)}" alt="${escapeHtml(book.title)}" loading="lazy" class="w-full h-full object-cover rounded-xl"/>`:`<div class="book-card-placeholder h-full rounded-xl"><div class="book-title text-sm font-semibold">${escapeHtml(book.title)}</div></div>`}</div></div><div class="flex-1 min-w-0"><h3 class="font-serif text-2xl font-bold text-deep mb-2">${escapeHtml(book.title)}</h3><p class="text-sm text-deep/70 mb-4">${escapeHtml(book.author||"저자 미입력")}</p><div class="bg-gradient-to-r from-gold/10 to-accent/10 rounded-2xl p-6 border border-gold/20"><p class="hall-quote is-clamped text-xl font-serif text-deep leading-relaxed italic font-medium">${escapeHtml(quote)}</p><button type="button" class="mt-2 hidden text-xs font-semibold text-gold" data-hall-more="1">더 보기 ▼</button>${byLine}<p class="mt-4 text-sm text-gold font-medium">길잡이 ${escapeHtml(gName)}가 선정한 최종 문장입니다</p></div></div></div></article>`;
         });
         return html+`</main>`;
       }
@@ -1849,6 +1860,7 @@
         root.innerHTML=`${isGatePassed&&currentMemberId?renderHeader():""}${main}${isGatePassed&&currentMemberId?renderBottomTabs():""}${toastMessage?`<div class="toast">${escapeHtml(toastMessage)}</div>`:""}`;
         if (isGatePassed&&currentMemberId&&currentTab==="reading") setTimeout(()=>renderDailyReadingComments(),100);
         mascotSync(); celebrateCheck();
+        if (currentTab==="hall") { fitHallQuotes(); document.fonts?.ready?.then(fitHallQuotes); }
       }
 
       // ── window 함수 ──
@@ -2042,7 +2054,7 @@
             openModal("confirm-candidate",{cid:c.id});return;
           }
           const hallMore=t.closest&&t.closest("[data-hall-more]");
-          if(hallMore){const q=hallMore.previousElementSibling;const open=q.classList.toggle("is-clamped")===false;hallMore.textContent=open?"접기 ▲":"더 보기 ▼";return;}
+          if(hallMore){const q=hallMore.previousElementSibling;const open=q.classList.toggle("is-clamped")===false;q.dataset.open=open?"1":"";hallMore.textContent=open?"접기 ▲":"더 보기 ▼";return;}
           const pickEl=t.closest&&t.closest("[data-select-final]");
           if(pickEl){
             const b=cache.books.find(x=>x.id===pickEl.getAttribute("data-book"));
@@ -2150,6 +2162,7 @@
           if(e.target?.id==="reading-book-pick"){currentBookId=e.target.value;userPickedBook=true;renderApp();}
         });
 
+        let fitT=null; window.addEventListener("resize",()=>{ clearTimeout(fitT); fitT=setTimeout(fitHallQuotes,150); });
         document.addEventListener("visibilitychange",()=>{ if (document.visibilityState==="visible") scheduleDailyRefresh(); });
         document.addEventListener("submit",async(e)=>{
           const form=e.target;if(form.tagName!=="FORM")return;e.preventDefault();
