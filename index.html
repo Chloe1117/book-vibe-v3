@@ -1729,16 +1729,22 @@
         const shelfBooks = [...cache.books].sort((a,b) => ord(a) - ord(b));
         return `<main class="mx-auto max-w-content px-4 py-5 pb-28"><section class="relative overflow-hidden rounded-3xl p-6 bg-gradient-to-br from-deep to-deep-soft shadow-2xl"><div class="relative z-10"><h2 class="font-serif text-2xl font-bold text-white mb-2">2026 북쉘프</h2><p class="text-white/70 text-sm mb-6">올해 함께 읽은 책들을 만나보세요</p>${renderReadingFlow()}<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">${shelfBooks.map(shelfCard).join("")}</div></div></section></main>`;
       }
+      // 올해의 문장 — 문장이 주인공(12-04). 읽은 순서대로, 작은 표지·제목 머리줄 + 큰 문장 + 고른 사람·챕터·길잡이
       function renderHallTab() {
         const gn=id=>memberList().find(m=>m.id===id)?.display_name||"알 수 없음";
-        let html=`<main class="mx-auto max-w-content px-4 py-5 pb-28"><h2 class="font-serif text-2xl font-bold text-deep mb-8">올해의 문장</h2>`;
-        const hallBooks=cache.books.filter(b=>b.final_sentence_text);
-        if (!hallBooks.length) return html+`<div class="text-center py-16 text-deep/40 italic text-lg">아직 선정된 올해의 문장이 없습니다.</div></main>`;
-        hallBooks.forEach(book=>{
-          const sn=gn(book.final_sentence_member_id), gName=gn(book.guide_id);
-          const quote=`"${book.final_sentence_text}"`;
-          const byLine=book.final_sentence_member_id?`<p class="mt-2 text-right font-serif text-base italic text-deep/70">— ${escapeHtml(sn)}</p>`:"";
-          html+=`<article class="paper-panel rounded-2xl border border-white/10 p-6 shadow-lg hover:shadow-xl transition-all duration-300 mb-6 bg-gradient-to-br from-white to-gray-50"><div class="flex flex-col sm:flex-row gap-6"><div class="flex-shrink-0 w-36 h-52 mx-auto sm:mx-0"><div class="book-card h-full">${book.coverUrl?`<img src="${escapeHtml(book.coverUrl)}" alt="${escapeHtml(book.title)}" loading="lazy" class="w-full h-full object-cover rounded-xl"/>`:`<div class="book-card-placeholder h-full rounded-xl"><div class="book-title text-sm font-semibold">${escapeHtml(book.title)}</div></div>`}</div></div><div class="flex-1 min-w-0"><h3 class="font-serif text-2xl font-bold text-deep mb-2">${escapeHtml(book.title)}</h3><p class="text-sm text-deep/70 mb-4">${escapeHtml(book.author||"저자 미입력")}</p><div class="bg-gradient-to-r from-gold/10 to-accent/10 rounded-2xl p-6 border border-gold/20"><p class="hall-quote is-clamped text-xl font-serif text-deep leading-relaxed italic font-medium">${escapeHtml(quote)}</p><button type="button" class="mt-2 hidden text-xs font-semibold text-gold" data-hall-more="1">더 보기 ▼</button>${byLine}<p class="mt-4 text-sm text-gold font-medium">길잡이 ${escapeHtml(gName)}가 선정한 최종 문장입니다</p></div></div></div></article>`;
+        const fi=flowInfo(), ord=b=>fi[b.id]?fi[b.id].order:1e3+cache.books.indexOf(b);
+        const hallBooks=cache.books.filter(b=>b.final_sentence_text).sort((a,b)=>ord(a)-ord(b));
+        const picking=cache.books.filter(finalPending);
+        let html=`<main class="mx-auto max-w-content px-4 py-5 pb-28"><h2 class="font-serif text-2xl font-bold text-deep">올해의 문장</h2><p class="mt-1 mb-6 text-sm text-deep/55">${hallBooks.length?`${dayjs().format('YYYY')}년, 함께 고른 ${hallBooks.length}개의 문장`:"책을 다 읽으면 길잡이가 한 문장을 골라요"}</p>`;
+        picking.forEach(b=>{ html+=`<div class="mb-4 rounded-2xl border border-dashed border-gold/50 bg-white/60 px-4 py-3 text-sm text-deep/70">🦋 《${escapeHtml(b.title)}》 — 길잡이 <b>${escapeHtml(memberNameById(b.guideId))}</b>님이 고르는 중</div>`; });
+        if (!hallBooks.length) return html+`</main>`;
+        hallBooks.forEach((book,i)=>{
+          const f=fi[book.id], col=f?.solid||"#c9a227", sn=gn(book.final_sentence_member_id), gName=gn(book.guideId);
+          const ch=book.final_sentence_chapter?`Chapter ${book.final_sentence_chapter} · `:"";
+          const byLine=`<div class="mt-3 flex items-end justify-between gap-3"><p class="text-[11px] text-deep/45">${ch}길잡이 ${escapeHtml(gName)} 선정</p>${book.final_sentence_member_id?`<p class="shrink-0 font-serif text-base italic text-deep/75">— ${escapeHtml(sn)}</p>`:""}</div>`;
+          html+=`<article class="mb-4 overflow-hidden rounded-2xl bg-white shadow-lg" style="border-top:4px solid ${col}">
+            <button type="button" data-open-book="${book.id}" class="flex w-full items-center gap-3 border-b border-deep/5 px-4 py-3 text-left">${book.coverUrl?`<img src="${escapeHtml(book.coverUrl)}" alt="" loading="lazy" class="h-14 w-10 shrink-0 rounded object-cover shadow-sm">`:`<span class="h-14 w-10 shrink-0 rounded bg-deep/10"></span>`}<span class="min-w-0 flex-1"><span class="block truncate font-bold text-deep">${escapeHtml(book.title)}</span><span class="block truncate text-xs text-deep/50">${escapeHtml(book.author||"저자 미입력")}${f?` · ${f.text.split(" · ")[0]}`:""}</span></span><span class="shrink-0 font-serif text-2xl font-bold" style="color:${col};opacity:.55">${String(i+1).padStart(2,"0")}</span></button>
+            <div class="px-5 pb-4 pt-4"><p class="hall-quote is-clamped font-serif text-lg font-medium leading-relaxed text-deep">“${escapeHtml(book.final_sentence_text)}”</p><button type="button" class="mt-2 hidden text-xs font-semibold text-gold" data-hall-more="1">더 보기 ▼</button>${byLine}</div></article>`;
         });
         return html+`</main>`;
       }
