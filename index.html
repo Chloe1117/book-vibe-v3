@@ -246,6 +246,7 @@
         20% { transform: translate(-50%, -90%) scale(1.5); opacity: 1; }
         100% { transform: translate(calc(-50% + var(--dx, 0px)), -260%) scale(1); opacity: 0; } }
       .reaction-chip.chip-pop { animation: chip-pop 0.35s ease; }
+      .hall-quote.is-clamped { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
       .reaction-chip { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
       @keyframes chip-pop { 40% { transform: scale(1.25); } }
       @media (prefers-reduced-motion: reduce) {
@@ -719,6 +720,45 @@
           if (currentTab==="reading") renderDailyReadingComments();
         }, 300);
       }
+      // 올해의 문장 = 한 문장(12-04). 멤버는 챕터마다 구절을 길게 남기므로(중앙값 135자), 최종 선택 때 구절을 문장으로 나눠
+      // 길잡이가 탭해서 고르고 필요하면 다듬게 한다. 원래 구절은 챕터 기록에 그대로 남는다
+      const splitSentences = t => String(t||"").replace(/\r/g,"").split(/\n+/)
+        .flatMap(l => l.match(/[^.!?。？！…]+(?:[.!?。？！…]+["'”’」』)\]]*)?/g) || [])
+        .map(x => x.trim()).filter(x => x.length > 1);
+      function pickFinalSentence(name, ch, txt) {
+        return new Promise(resolve => {
+          document.getElementById("app-pick")?.remove();
+          const parts = splitSentences(txt), one = parts.length <= 1;
+          const prev = document.activeElement, el = document.createElement("div");
+          el.id = "app-pick"; el.setAttribute("role","dialog"); el.setAttribute("aria-modal","true"); el.setAttribute("aria-label","올해의 문장 고르기");
+          el.style.cssText = "position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:rgba(26,26,46,0.45);padding:1rem;";
+          el.innerHTML = `<div class="paper-panel flex max-h-[90vh] w-full max-w-md flex-col p-5 shadow-2xl"><h2 class="font-serif text-lg font-bold text-deep">올해의 문장 고르기</h2><p class="mt-0.5 text-xs text-deep/55">${escapeHtml(name)}님 · Chapter ${ch}</p>`
+            + (one ? "" : `<p class="mt-3 text-sm font-medium text-deep">한 문장을 탭하세요 <span class="text-xs font-normal text-deep/50">(이어지는 문장은 여러 개 골라도 돼요)</span></p><ul class="mt-2 grid gap-1.5 overflow-y-auto pr-1" style="max-height:40vh">${parts.map((p,i)=>`<li><button type="button" data-pk="${i}" aria-pressed="false" class="w-full rounded-lg border border-deep/10 bg-white px-3 py-2 text-left text-sm leading-relaxed text-deep/85">${escapeHtml(p)}</button></li>`).join("")}</ul>`)
+            + `<label class="mt-3 text-sm font-medium text-deep" for="app-pick-text">올해의 문장 <span class="text-xs font-normal text-deep/50">— 필요하면 다듬어도 돼요</span></label><textarea id="app-pick-text" class="input-field mt-1 text-sm" rows="3" placeholder="위에서 문장을 탭하면 여기에 담겨요"></textarea><p class="mt-1 flex justify-between text-[11px] text-deep/50"><span data-pk-warn></span><span data-pk-cnt>0자</span></p>`
+            + `<div class="mt-4 grid grid-cols-2 gap-2"><button type="button" class="btn-ghost" data-pk-act="0">취소</button><button type="button" class="btn-primary" data-pk-act="1">선정</button></div></div>`;
+          const ta = el.querySelector("#app-pick-text"), okBtn = el.querySelector('[data-pk-act="1"]');
+          const sync = () => { const n = ta.value.trim().length; el.querySelector("[data-pk-cnt]").textContent = `${n}자`;
+            el.querySelector("[data-pk-warn]").textContent = n > 100 ? "조금 길어요 — 한눈에 들어오게 줄여 볼까요?" : "";
+            okBtn.disabled = !n; okBtn.style.opacity = n ? "" : "0.5"; };
+          const picked = new Set();
+          const fill = () => { ta.value = [...picked].sort((a,b)=>a-b).map(i => parts[i]).join(" "); sync(); };
+          if (one) ta.value = (parts[0] || String(txt||"")).trim();
+          sync();
+          const done = v => { el.remove(); document.removeEventListener("keydown", key, true); try { prev?.focus?.(); } catch {} resolve(v); };
+          const key = e => { if (e.key==="Escape") { e.preventDefault(); e.stopPropagation(); done(null); } };
+          ta.addEventListener("input", sync);
+          el.addEventListener("click", e => { e.stopPropagation();
+            const pk = e.target.closest("[data-pk]");
+            if (pk) { const i = +pk.dataset.pk, on = !picked.has(i); on ? picked.add(i) : picked.delete(i);
+              pk.setAttribute("aria-pressed", String(on)); pk.classList.toggle("bg-gold/20", on); pk.classList.toggle("border-gold", on); pk.classList.toggle("bg-white", !on); fill(); return; }
+            const act = e.target.closest("[data-pk-act]");
+            if (act) { if (act.dataset.pkAct==="1") { const v = ta.value.trim(); if (v) done(v); } else done(null); return; }
+            if (e.target===el) done(null);
+          });
+          document.addEventListener("keydown", key, true);
+          document.body.appendChild(el); (one ? ta : el.querySelector("[data-pk]"))?.focus();
+        });
+      }
       function showToast(msg) {
         toastMessage = msg;
         if (toastTimer) clearTimeout(toastTimer);
@@ -1076,7 +1116,7 @@
                              : (isChapterComplete(book,c) ? `<span class="ml-2 text-[11px] text-deep/35">완료 · 날짜 미기록</span>` : "");
             return `<section class="mt-3 rounded-lg border border-deep/10 bg-white/70 p-3"><h4 class="font-semibold text-sm text-deep">Chapter ${c}${dTxt}</h4><ul class="mt-2 space-y-2">${memberItems}</ul></section>`;
           }).join("");
-          content.innerHTML=`<div class="paper-panel max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-deep/12 p-5 shadow-2xl"><div class="mb-3 flex items-start justify-between gap-3"><div><h3 class="font-serif text-xl text-deep">${escapeHtml(book.title)}</h3><p class="text-sm text-deep/55">${escapeHtml(book.author||"저자 미입력")}</p><p class="mt-1"><span class="guide-badge">🚩 이번 책의 길잡이: ${escapeHtml(memberNameById(book.guideId))}</span></p></div><button class="btn-ghost !py-1.5 !text-xs" data-close-modal="1">닫기</button></div><p class="text-xs text-deep/60">${canSelect?"최종 선택은 모두가 입력한 챕터에서만 가능합니다.":"길잡이만 최종 문장을 선택할 수 있습니다."}</p>${canSelect&&finalPending(book)?`<p class="mt-2 rounded-lg bg-gold/10 px-3 py-2 text-sm font-medium text-deep">🦋 완독했어요! 마음에 드는 문장 1개의 「최종 선택」을 눌러 주세요.</p>`:""}${rows}</div>`;
+          content.innerHTML=`<div class="paper-panel max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-deep/12 p-5 shadow-2xl"><div class="mb-3 flex items-start justify-between gap-3"><div><h3 class="font-serif text-xl text-deep">${escapeHtml(book.title)}</h3><p class="text-sm text-deep/55">${escapeHtml(book.author||"저자 미입력")}</p><p class="mt-1"><span class="guide-badge">🚩 이번 책의 길잡이: ${escapeHtml(memberNameById(book.guideId))}</span></p></div><button class="btn-ghost !py-1.5 !text-xs" data-close-modal="1">닫기</button></div><p class="text-xs text-deep/60">${canSelect?"최종 선택은 모두가 입력한 챕터에서만 가능합니다.":"길잡이만 최종 문장을 선택할 수 있습니다."}</p>${canSelect&&finalPending(book)?`<p class="mt-2 rounded-lg bg-gold/10 px-3 py-2 text-sm font-medium text-deep">🦋 완독했어요! 마음에 드는 구절의 「최종 선택」을 누르면 그 안에서 한 문장을 고를 수 있어요.</p>`:""}${rows}</div>`;
 
         } else if (type==="schedule-settings") {
           const book=bookById(meta.bookId);
@@ -1222,7 +1262,7 @@
         const books = cache.books.filter(finalPending); if (!books.length) return "";
         return books.map(b => {
           const g = memberNameById(b.guideId) || "길잡이";
-          if (isGuideFor(b)) return `<section class="paper-panel mb-6 rounded-2xl border-2 border-gold/60 p-5 shadow-lg"><p class="text-[11px] font-bold tracking-[0.2em] text-gold">🦋 완독 · 길잡이 할 일</p><h3 class="mt-1 font-serif text-xl font-bold text-deep">올해의 문장을 골라 주세요</h3><p class="mt-0.5 text-sm text-deep/60">《${escapeHtml(b.title)}》 ${b.totalChapters}챕터를 모두 마쳤어요</p><ol class="mt-2 list-decimal space-y-0.5 pl-5 text-sm text-deep/75"><li>아래 버튼으로 모두의 문장을 엽니다</li><li>마음에 드는 문장 1개의 <b>「최종 선택」</b>을 누릅니다</li><li>「올해의 문장」 탭에 올라가면 끝이에요</li></ol><button type="button" class="btn-primary mt-4 w-full" data-open-book="${b.id}">문장 고르러 가기</button></section>`;
+          if (isGuideFor(b)) return `<section class="paper-panel mb-6 rounded-2xl border-2 border-gold/60 p-5 shadow-lg"><p class="text-[11px] font-bold tracking-[0.2em] text-gold">🦋 완독 · 길잡이 할 일</p><h3 class="mt-1 font-serif text-xl font-bold text-deep">올해의 문장을 골라 주세요</h3><p class="mt-0.5 text-sm text-deep/60">《${escapeHtml(b.title)}》 ${b.totalChapters}챕터를 모두 마쳤어요</p><ol class="mt-2 list-decimal space-y-0.5 pl-5 text-sm text-deep/75"><li>아래 버튼으로 모두의 문장을 엽니다</li><li>마음에 드는 구절의 <b>「최종 선택」</b>을 누르고, 그 안에서 <b>한 문장</b>을 고릅니다</li><li>「올해의 문장」 탭에 올라가면 끝이에요</li></ol><button type="button" class="btn-primary mt-4 w-full" data-open-book="${b.id}">문장 고르러 가기</button></section>`;
           return `<section class="paper-panel mb-6 rounded-2xl border border-gold/30 px-5 py-4 shadow-sm"><p class="text-sm text-deep/80">🦋 《${escapeHtml(b.title)}》 완독! 길잡이 <b>${escapeHtml(g)}</b>님이 올해의 문장을 고르고 있어요.</p></section>`;
         }).join("");
       }
@@ -1602,7 +1642,7 @@
         hallBooks.forEach(book=>{
           const sn=gn(book.final_sentence_member_id), gName=gn(book.guide_id);
           const quote=book.final_sentence_member_id?`"${book.final_sentence_text}" by ${sn}`:`"${book.final_sentence_text}"`;
-          html+=`<article class="paper-panel rounded-2xl border border-white/10 p-6 shadow-lg hover:shadow-xl transition-all duration-300 mb-6 bg-gradient-to-br from-white to-gray-50"><div class="flex flex-col sm:flex-row gap-6"><div class="flex-shrink-0 w-36 h-52 mx-auto sm:mx-0"><div class="book-card h-full">${book.coverUrl?`<img src="${escapeHtml(book.coverUrl)}" alt="${escapeHtml(book.title)}" loading="lazy" class="w-full h-full object-cover rounded-xl"/>`:`<div class="book-card-placeholder h-full rounded-xl"><div class="book-title text-sm font-semibold">${escapeHtml(book.title)}</div></div>`}</div></div><div class="flex-1 min-w-0"><h3 class="font-serif text-2xl font-bold text-deep mb-2">${escapeHtml(book.title)}</h3><p class="text-sm text-deep/70 mb-4">${escapeHtml(book.author||"저자 미입력")}</p><div class="bg-gradient-to-r from-gold/10 to-accent/10 rounded-2xl p-6 border border-gold/20"><p class="text-xl font-serif text-deep leading-relaxed italic font-medium">${escapeHtml(quote)}</p><p class="mt-4 text-sm text-gold font-medium">길잡이 ${escapeHtml(gName)}가 선정한 최종 문장입니다</p></div></div></div></article>`;
+          html+=`<article class="paper-panel rounded-2xl border border-white/10 p-6 shadow-lg hover:shadow-xl transition-all duration-300 mb-6 bg-gradient-to-br from-white to-gray-50"><div class="flex flex-col sm:flex-row gap-6"><div class="flex-shrink-0 w-36 h-52 mx-auto sm:mx-0"><div class="book-card h-full">${book.coverUrl?`<img src="${escapeHtml(book.coverUrl)}" alt="${escapeHtml(book.title)}" loading="lazy" class="w-full h-full object-cover rounded-xl"/>`:`<div class="book-card-placeholder h-full rounded-xl"><div class="book-title text-sm font-semibold">${escapeHtml(book.title)}</div></div>`}</div></div><div class="flex-1 min-w-0"><h3 class="font-serif text-2xl font-bold text-deep mb-2">${escapeHtml(book.title)}</h3><p class="text-sm text-deep/70 mb-4">${escapeHtml(book.author||"저자 미입력")}</p><div class="bg-gradient-to-r from-gold/10 to-accent/10 rounded-2xl p-6 border border-gold/20"><p class="hall-quote text-xl font-serif text-deep leading-relaxed italic font-medium${quote.length>90?" is-clamped":""}">${escapeHtml(quote)}</p>${quote.length>90?`<button type="button" class="mt-2 text-xs font-semibold text-gold" data-hall-more="1">더 보기 ▼</button>`:""}<p class="mt-4 text-sm text-gold font-medium">길잡이 ${escapeHtml(gName)}가 선정한 최종 문장입니다</p></div></div></div></article>`;
         });
         return html+`</main>`;
       }
@@ -1860,8 +1900,8 @@
       // 비밀번호 재확인은 걷어냈다. ?key= 매직링크로 신원이 이미 확정돼 있고 isGuideFor() 로 길잡이를 검증한다.
       // (게다가 password 는 anon 이 평문으로 읽을 수 있어 방어 효과가 없었고, 회원들이 비번을 기억하지 못해
       //  선정 자체가 막히는 마찰만 만들었다 — 2026-08-15)
-      async function selectFinalSentence(book, memberId, chapter) {
-        const txt=(book.chapters[chapter]?.[memberId]||"").trim(); if(!txt) return false;
+      async function selectFinalSentence(book, memberId, chapter, text) {
+        const txt=String(text ?? book.chapters[chapter]?.[memberId] ?? "").trim(); if(!txt) return false;
         book.final_sentence_text=txt; book.final_sentence_member_id=memberId;
         book.final_sentence_chapter=chapter; book.finalAt=new Date().toISOString();
         await persistBook(book); await refreshFromDb(); return true;
@@ -2001,14 +2041,16 @@
             }
             openModal("confirm-candidate",{cid:c.id});return;
           }
+          const hallMore=t.closest&&t.closest("[data-hall-more]");
+          if(hallMore){const q=hallMore.previousElementSibling;const open=q.classList.toggle("is-clamped")===false;hallMore.textContent=open?"접기 ▲":"더 보기 ▼";return;}
           const pickEl=t.closest&&t.closest("[data-select-final]");
           if(pickEl){
             const b=cache.books.find(x=>x.id===pickEl.getAttribute("data-book"));
             if(!b||!isGuideFor(b))return appAlert("길잡이만 최종 문장을 선택할 수 있습니다.");
             const mid=pickEl.getAttribute("data-member"), ch=parseInt(pickEl.getAttribute("data-chapter"),10);
             const txt=(b.chapters[ch]?.[mid]||"").trim(); if(!txt)return;
-            if(!(await appConfirm(`${memberNameById(mid)}님의 Chapter ${ch} 문장을 「올해의 문장」으로 선정할까요?\n\n"${txt}"`,{ok:"선정",danger:false})))return;
-            if(await selectFinalSentence(b,mid,ch)){closeModal();showToast("올해의 문장이 선정되었습니다.");renderApp();}
+            const finalTxt=await pickFinalSentence(memberNameById(mid),ch,txt);if(finalTxt==null)return;
+            if(await selectFinalSentence(b,mid,ch,finalTxt)){closeModal();showToast("올해의 문장이 선정되었습니다.");renderApp();}
             return;
           }
 
