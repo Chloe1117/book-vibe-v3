@@ -541,6 +541,10 @@
             text: x.approx ? `${earlyLabel} 중 · 기록 전` : `${dayjs(x.start).format('M/D')} – ${dayjs(x.end).format('M/D')} · ${n}일` }; });
         return map;
       }
+      // 탭 제목 — 세 탭(북쉘프·올해의 문장·모임 기록)이 같은 모양을 쓴다. sub·right 는 호출부가 만든 안전한 HTML
+      function tabHead(title, sub="", right="") {
+        return `<div class="mb-5 flex items-end justify-between gap-3"><div class="min-w-0"><h2 class="text-2xl font-extrabold tracking-tight text-white" style="text-shadow:0 1px 3px rgba(26,26,46,.3)">${escapeHtml(title)}</h2>${sub?`<p class="mt-1 text-sm font-semibold text-white" style="text-shadow:0 1px 2px rgba(26,26,46,.3)">${sub}</p>`:""}</div>${right}</div>`;
+      }
       function renderReadingFlow() {
         const { rows, undated } = bookTimeline(); if (!rows.length && !undated.length) return "";
         const today = dayjs().format('YYYY-MM-DD'), y0 = dayjs().startOf('year'), yDays = dayjs().endOf('year').diff(y0,'day') + 1;
@@ -1729,7 +1733,7 @@
         const evs=meetingEventsCache, total=evs.length;
         const nPhotos=evs.reduce((n,e)=>n+(meetingPostsCache[e.id]||[]).reduce((m,p)=>m+(Array.isArray(p.photo_urls)?p.photo_urls.length:0),0),0);
         const cardsHtml=total?evs.map((e,i)=>renderMeetingEventCard(e,total-i)).join(""):`<div class="meeting-empty-state"><p class="text-4xl mb-3">📸</p><p class="font-serif text-lg text-deep mb-1">첫 모임 기록을 남겨보세요</p><p class="text-sm text-deep/55">책을 다 읽고 모인 날의 기억을 함께 쌓아갑니다</p></div>`;
-        return `<main class="mx-auto max-w-content px-4 py-5 pb-28"><div class="meeting-tab-top !mb-4"><div><h2 class="font-serif text-xl text-deep">모임 기록</h2>${total?`<p class="mt-0.5 text-sm text-deep/60">${dayjs().year()}년, ${total}번 모였어요${nPhotos?` · 사진 ${nPhotos}장`:""}</p>`:""}</div><button class="btn-primary !text-sm" id="btn-new-meeting-event">+ 새 모임</button></div><div class="meeting-events-feed !gap-4">${cardsHtml}</div></main>`;
+        return `<main class="mx-auto max-w-content px-4 py-5 pb-28">${tabHead("모임 기록",total?`${dayjs().year()}년, ${total}번 모였어요${nPhotos?` · 사진 ${nPhotos}장`:""}`:"",`<button class="btn-primary shrink-0 !text-sm" id="btn-new-meeting-event">+ 새 모임</button>`)}<div class="meeting-events-feed !gap-4">${cardsHtml}</div></main>`;
       }
       function shelfCard(b) {
         const f = shelfFi[b.id], prog = chapterProgress(b), done = prog.pct >= 100;
@@ -1750,7 +1754,7 @@
       function renderBookshelfTab() {
         const fi = shelfFi = flowInfo(), ord = b => fi[b.id] ? fi[b.id].order : 1e3 + cache.books.indexOf(b);
         const shelfBooks = [...cache.books].sort((a,b) => ord(a) - ord(b));
-        return `<main class="mx-auto max-w-content px-4 py-5 pb-28"><section class="relative overflow-hidden rounded-3xl p-6 bg-gradient-to-br from-deep to-deep-soft shadow-2xl"><div class="relative z-10"><h2 class="font-serif text-2xl font-bold text-white mb-2">2026 북쉘프</h2><p class="text-white/70 text-sm mb-6">올해 함께 읽은 책들을 만나보세요</p>${renderReadingFlow()}<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">${shelfBooks.map(shelfCard).join("")}</div></div></section></main>`;
+        return `<main class="mx-auto max-w-content px-4 py-5 pb-28">${tabHead(`${dayjs().year()} 북쉘프`,"올해 함께 읽은 책들을 만나보세요")}<section class="relative overflow-hidden rounded-3xl p-6 bg-gradient-to-br from-deep to-deep-soft shadow-2xl"><div class="relative z-10">${renderReadingFlow()}<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">${shelfBooks.map(shelfCard).join("")}</div></div></section></main>`;
       }
       // 올해의 문장 — 문장이 주인공(12-04). 읽은 순서대로, 작은 표지·제목 머리줄 + 큰 문장 + 고른 사람·챕터·길잡이
       function renderHallTab() {
@@ -1758,7 +1762,7 @@
         const fi=flowInfo(), ord=b=>fi[b.id]?fi[b.id].order:1e3+cache.books.indexOf(b);
         const hallBooks=cache.books.filter(b=>b.final_sentence_text).sort((a,b)=>ord(a)-ord(b));
         const picking=cache.books.filter(finalPending);
-        let html=`<main class="mx-auto max-w-content px-4 py-5 pb-28"><h2 class="font-serif text-2xl font-bold text-deep">올해의 문장</h2><p class="mt-1 mb-6 text-sm text-deep/55">${hallBooks.length?`${dayjs().format('YYYY')}년, 함께 고른 ${hallBooks.length}개의 문장`:"책을 다 읽으면 길잡이가 한 문장을 골라요"}</p>`;
+        let html=`<main class="mx-auto max-w-content px-4 py-5 pb-28">${tabHead("올해의 문장",hallBooks.length?`${dayjs().format('YYYY')}년, 함께 고른 ${hallBooks.length}개의 문장`:"책을 다 읽으면 길잡이가 한 문장을 골라요")}`;
         picking.forEach(b=>{ html+=`<div class="mb-4 rounded-2xl border border-dashed border-gold/50 bg-white/60 px-4 py-3 text-sm text-deep/70">🦋 《${escapeHtml(b.title)}》 — 길잡이 <b>${escapeHtml(memberNameById(b.guideId))}</b>님이 고르는 중</div>`; });
         if (!hallBooks.length) return html+`</main>`;
         hallBooks.forEach((book,i)=>{
