@@ -1222,7 +1222,7 @@
         const books = cache.books.filter(finalPending); if (!books.length) return "";
         return books.map(b => {
           const g = memberNameById(b.guideId) || "길잡이";
-          if (isGuideFor(b)) return `<section class="paper-panel mb-6 rounded-2xl border-2 border-gold/60 p-5 shadow-lg"><p class="text-[11px] font-bold tracking-[0.2em] text-gold">🦋 완독 · 길잡이 할 일</p><h3 class="mt-1 font-serif text-lg font-bold text-deep">《${escapeHtml(b.title)}》 올해의 문장을 골라 주세요</h3><ol class="mt-2 list-decimal space-y-0.5 pl-5 text-sm text-deep/75"><li>아래 버튼으로 모두의 문장을 엽니다</li><li>마음에 드는 문장 1개의 <b>「최종 선택」</b>을 누릅니다</li><li>「올해의 문장」 탭에 올라가면 끝이에요</li></ol><button type="button" class="btn-primary mt-4 w-full" data-open-book="${b.id}">문장 고르러 가기</button></section>`;
+          if (isGuideFor(b)) return `<section class="paper-panel mb-6 rounded-2xl border-2 border-gold/60 p-5 shadow-lg"><p class="text-[11px] font-bold tracking-[0.2em] text-gold">🦋 완독 · 길잡이 할 일</p><h3 class="mt-1 font-serif text-xl font-bold text-deep">올해의 문장을 골라 주세요</h3><p class="mt-0.5 text-sm text-deep/60">《${escapeHtml(b.title)}》 ${b.totalChapters}챕터를 모두 마쳤어요</p><ol class="mt-2 list-decimal space-y-0.5 pl-5 text-sm text-deep/75"><li>아래 버튼으로 모두의 문장을 엽니다</li><li>마음에 드는 문장 1개의 <b>「최종 선택」</b>을 누릅니다</li><li>「올해의 문장」 탭에 올라가면 끝이에요</li></ol><button type="button" class="btn-primary mt-4 w-full" data-open-book="${b.id}">문장 고르러 가기</button></section>`;
           return `<section class="paper-panel mb-6 rounded-2xl border border-gold/30 px-5 py-4 shadow-sm"><p class="text-sm text-deep/80">🦋 《${escapeHtml(b.title)}》 완독! 길잡이 <b>${escapeHtml(g)}</b>님이 올해의 문장을 고르고 있어요.</p></section>`;
         }).join("");
       }
