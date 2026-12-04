@@ -503,7 +503,7 @@
       const TL_TINT = ['#ece8ff','#d8f3ec','#ffe2ec','#dde9ff','#fff0cc','#f1e2ff','#d6f2f1','#ffe6dc'];
       const TL_SOLID = ['#8e7cf0','#2eb89c','#ec6c9c','#5b93ee','#e8aa2e','#a978ea','#27aaa5','#ef8462'];
       // 2026 독서 흐름 — 책마다 가장 이른 기록일(_start·목표일·완료일)을 시작으로, 다음 책 시작 전날까지 잇는다(12-04)
-      // 사이트를 만들기 전에 읽은 책은 일정 기록이 없어 기간을 정하지 않고 따로 보여 준다
+      // 사이트를 만들기 전에 읽은 책(1·2번째)은 연초부터 순서대로 읽었다(미라님 12-04). 날짜 기록이 없어 그 구간을 책 순서대로 똑같이 나누고 approx 로 표시한다
       function bookTimeline() {
         const rows = cache.books.map(b => {
           const s = b.schedules || {};
@@ -512,8 +512,19 @@
           return { book: b, start: [s._start, ...tg, ...dn].filter(Boolean).sort()[0] || "", last: [...tg, ...dn].sort().pop() || "" };
         });
         const dated = rows.filter(r => r.start).sort((a,b) => a.start.localeCompare(b.start));
-        const undated = rows.filter(r => !r.start && r.book.finalAt).map(r => r.book).sort((a,b) => String(a.finalAt).localeCompare(String(b.finalAt)));
-        return { undated, rows: dated.map((r,i) => ({ book: r.book, start: r.start,
+        const bNo = b => parseInt(String(b.id).replace(/\D/g,""),10) || 0;
+        let undated = rows.filter(r => !r.start && r.book.finalAt).map(r => r.book).sort((a,b) => bNo(a) - bNo(b));
+        const early = [];
+        if (undated.length && dated.length) {
+          const y0 = dayjs(dated[0].start).startOf('year'), span = dayjs(dated[0].start).diff(y0,'day');
+          if (span >= undated.length) {
+            undated.forEach((b,i) => { const a = Math.round(span*i/undated.length), z = Math.round(span*(i+1)/undated.length);
+              early.push({ book: b, start: y0.add(a,'day').format('YYYY-MM-DD'), last: y0.add(z-1,'day').format('YYYY-MM-DD'), approx: true }); });
+            undated = [];
+          }
+        }
+        dated.unshift(...early);
+        return { undated, rows: dated.map((r,i) => ({ book: r.book, start: r.start, approx: !!r.approx,
           end: dated[i+1] ? dayjs(dated[i+1].start).subtract(1,'day').format('YYYY-MM-DD') : (r.last || r.start),
           tint: TL_TINT[i % TL_TINT.length], solid: TL_SOLID[i % TL_SOLID.length] })) };
       }
@@ -524,11 +535,12 @@
         const firstPct = rows.length ? pct(rows[0].start) : 100;
         const pre = undated.length && firstPct > 0 ? `<div class="absolute inset-y-0 left-0" style="width:${firstPct}%;background:repeating-linear-gradient(135deg,rgba(26,26,46,0.07) 0 4px,transparent 4px 8px)" title="사이트 이전 — 기간 기록 없음"></div>` : "";
         const segs = rows.map(x => { const l = pct(x.start), w = Math.max(0.8, pct(dayjs(x.end).add(1,'day').format('YYYY-MM-DD')) - l), fut = x.start > today;
-          return `<button type="button" data-open-book="${x.book.id}" class="absolute inset-y-0 border-r border-white" style="left:${l}%;width:${w}%;background:${x.solid};${fut?'opacity:.4;':''}" title="${escapeHtml(x.book.title)}" aria-label="${escapeHtml(x.book.title)}"></button>`; }).join("");
+          return `<button type="button" data-open-book="${x.book.id}" class="absolute inset-y-0 border-r border-white" style="left:${l}%;width:${w}%;background:${x.approx?`repeating-linear-gradient(135deg,rgba(255,255,255,.28) 0 4px,transparent 4px 8px),${x.solid}`:x.solid};${fut?'opacity:.4;':''}" title="${escapeHtml(x.book.title)}${x.approx?' (날짜 기록 전)':''}" aria-label="${escapeHtml(x.book.title)}"></button>`; }).join("");
         const nowMark = `<div class="pointer-events-none absolute -inset-y-1 w-0.5 rounded bg-deep" style="left:${pct(today)}%"></div>`;
         const months = `<div class="mt-1 grid grid-cols-12 text-center text-[9px] text-deep/40">${Array.from({length:12},(_,i)=>`<span>${i+1}</span>`).join("")}</div>`;
-        const list = rows.map(x => { const fut = x.start > today, now = !fut && today <= x.end && chapterProgress(x.book).pct < 100, n = dayjs(x.end).diff(dayjs(x.start),'day') + 1;
-          return `<li><button type="button" data-open-book="${x.book.id}" class="flex w-full items-center gap-3 rounded-xl py-1.5 pl-1.5 pr-3 text-left" style="background:${x.tint}${fut?';opacity:.6':''}"><span class="h-10 w-1 shrink-0 rounded-full" style="background:${x.solid}"></span>${x.book.coverUrl?`<img src="${escapeHtml(x.book.coverUrl)}" alt="" loading="lazy" class="h-10 w-7 shrink-0 rounded-sm object-cover shadow-sm">`:`<span class="h-10 w-7 shrink-0 rounded-sm bg-deep/10"></span>`}<span class="min-w-0 flex-1"><span class="block truncate text-sm font-semibold text-deep">${escapeHtml(x.book.title)}</span><span class="block text-[11px] text-deep/55">${dayjs(x.start).format('M/D')} – ${dayjs(x.end).format('M/D')} · ${n}일</span></span>${now?`<span class="shrink-0 rounded-full bg-deep px-2 py-0.5 text-[10px] font-bold text-white">읽는 중</span>`:fut?`<span class="shrink-0 text-[10px] font-semibold text-deep/50">예정</span>`:""}</button></li>`; }).join("");
+        const ea = rows.filter(x => x.approx), earlyLabel = ea.length ? `${dayjs(ea[0].start).month()+1}~${dayjs(ea[ea.length-1].end).month()+1}월` : "";
+        const list = rows.map((x,i) => { const fut = x.start > today, now = !fut && today <= x.end && chapterProgress(x.book).pct < 100, n = dayjs(x.end).diff(dayjs(x.start),'day') + 1;
+          return `<li><button type="button" data-open-book="${x.book.id}" class="flex w-full items-center gap-3 rounded-xl py-1.5 pl-1.5 pr-3 text-left" style="background:${x.tint}${fut?';opacity:.6':''}"><span class="h-10 w-1 shrink-0 rounded-full" style="background:${x.solid}"></span>${x.book.coverUrl?`<img src="${escapeHtml(x.book.coverUrl)}" alt="" loading="lazy" class="h-10 w-7 shrink-0 rounded-sm object-cover shadow-sm">`:`<span class="h-10 w-7 shrink-0 rounded-sm bg-deep/10"></span>`}<span class="min-w-0 flex-1"><span class="block truncate text-sm font-semibold text-deep">${escapeHtml(x.book.title)}</span><span class="block text-[11px] text-deep/55">${x.approx?`${earlyLabel} 중 · ${i+1}번째 · 날짜 기록 전`:`${dayjs(x.start).format('M/D')} – ${dayjs(x.end).format('M/D')} · ${n}일`}</span></span>${now?`<span class="shrink-0 rounded-full bg-deep px-2 py-0.5 text-[10px] font-bold text-white">읽는 중</span>`:fut?`<span class="shrink-0 text-[10px] font-semibold text-deep/50">예정</span>`:""}</button></li>`; }).join("");
         const pre2 = undated.length ? `<p class="mt-3 text-[11px] text-deep/50">사이트를 만들기 전에 읽은 책 · 기간 기록 없음</p><div class="mt-1.5 flex flex-wrap gap-1.5">${undated.map(b=>`<button type="button" data-open-book="${b.id}" class="flex items-center gap-1.5 rounded-lg bg-deep/5 py-1 pl-1 pr-2.5 text-xs font-medium text-deep/75">${b.coverUrl?`<img src="${escapeHtml(b.coverUrl)}" alt="" loading="lazy" class="h-7 w-5 rounded-sm object-cover">`:""}${escapeHtml(b.title)}</button>`).join("")}</div>` : "";
         return `<section class="mb-6 rounded-2xl bg-white/95 p-4 shadow-lg"><h3 class="font-serif text-lg font-bold text-deep">${dayjs().format('YYYY')} 독서 흐름</h3><p class="mt-0.5 text-xs text-deep/55">언제 어떤 책을 함께 읽었는지 한눈에</p><div class="relative mt-3 h-6 overflow-hidden rounded-full bg-deep/5">${pre}${segs}</div><div class="relative">${nowMark.replace('-inset-y-1','-top-7 h-7')}</div>${months}<ul class="mt-3 grid gap-1.5">${list}</ul>${pre2}</section>`;
       }
