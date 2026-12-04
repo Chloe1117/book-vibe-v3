@@ -238,6 +238,16 @@
       /* 갸웃 — 사진이 정지 이미지라 고개 기울이기로 살아 있는 느낌을 준다 */
       @keyframes duna-tilt { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(-10deg); } 55% { transform: rotate(6deg); } }
       @keyframes duna-jump { 45% { transform: translateY(-12px) scale(1.08); } }
+      /* 이스터에그 2탄(12-04) — 12월 산타 모자 · 걸어가는 두나 · 책 표지 나비 */
+      #duna-peek .duna-hat { position: absolute; left: 50%; top: -6px; transform: translateX(-30%) rotate(14deg); font-size: 40px; line-height: 1; pointer-events: none; }
+      #duna-peek.walk { transition: left 3.4s ease-in-out; }
+      .cover-fly { position: fixed; z-index: 10001; width: 44px; aspect-ratio: 2 / 3; border-radius: 6px; object-fit: cover; pointer-events: none;
+        box-shadow: 0 6px 16px rgba(26,26,46,0.3); animation: cover-fly var(--dur, 3.2s) ease-out var(--delay, 0s) forwards; opacity: 0; }
+      @keyframes cover-fly { 0% { opacity: 0; transform: translate(0,0) scale(0.3) rotate(0deg); } 12% { opacity: 1; }
+        35% { transform: translate(calc(var(--dx) * .35), calc(var(--dy) * .35)) scale(1) rotateY(70deg); }
+        55% { transform: translate(calc(var(--dx) * .6), calc(var(--dy) * .6)) scale(1) rotateY(0deg) rotate(var(--rot)); }
+        75% { transform: translate(calc(var(--dx) * .8), calc(var(--dy) * .8)) scale(.95) rotateY(70deg); opacity: 1; }
+        100% { transform: translate(var(--dx), var(--dy)) scale(.8) rotateY(0deg); opacity: 0; } }
       /* 챕터 공개 축하 — 위에서 🔖📖💗✨ 가 흩날린다. 노드는 3.5초 뒤 스스로 지운다 */
       .confetti-piece { position: fixed; top: -40px; z-index: 10001; pointer-events: none; line-height: 1;
         animation: confetti-fall var(--dur, 2.8s) cubic-bezier(.25,.6,.45,1) var(--delay, 0s) forwards; }
@@ -257,7 +267,7 @@
       .reaction-chip { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
       @keyframes chip-pop { 40% { transform: scale(1.25); } }
       @media (prefers-reduced-motion: reduce) {
-        .confetti-piece, .reaction-float { display: none; }
+        .confetti-piece, .reaction-float, .cover-fly { display: none; }
         .reaction-chip.chip-pop { animation: none; }
         #mascot-body .mascot-critter, .paw-print, #duna-peek .duna-face, [data-logo].logo-tap { animation: none !important; }
         #mascot, #duna-peek .duna-face { transition: none; }
@@ -267,7 +277,7 @@
   <body class="app-bg min-h-screen antialiased">
     <div id="app-root"></div>
     <div id="mascot" class="hidden"><div id="mascot-bubble" role="status"></div><button id="mascot-body" type="button" aria-label="책벌레"><span class="mascot-book">📖</span><span class="mascot-critter">🐛</span></button></div>
-    <div id="duna-peek" class="hidden"><div class="duna-face" role="img" aria-label="빼꼼 고개 내민 고양이 두나"></div></div>
+    <div id="duna-peek" class="hidden"><div class="duna-face" role="img" aria-label="빼꼼 고개 내민 고양이 두나"><span class="duna-hat" hidden>🎅</span></div></div>
     <div id="modal-overlay" class="hidden" style="position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;">
       <div class="modal-bg" style="position:absolute;inset:0;"></div>
       <div id="modal-content" class="relative" style="pointer-events:auto;"></div>
@@ -1807,7 +1817,10 @@
         mid:   ["냠냠, 벌써 {pct}% 먹었어요", "저도 아직 여기예요 🐢 천천히 가요", "밑줄 그은 문장, 저도 보고 싶어요", "오늘 한 줄, 남기셨어요?"],
         near:  ["거의 다 먹었어요! 등이 근질근질…", "곧 뭔가 될 것 같아요 ✨"],
         done:  ["다 먹고 나비가 됐어요 🦋", "완독 축하해요! 다음 책은 뭐예요?"],
-        cat:   ["두나다! 👀", "쉿… 두나가 구경 중이에요", "두나야 안녕~"],
+        cat:   ["두나다! 👀", "쉿… 두나가 구경 중이에요", "두나야 안녕~", "두나도 책 좋아해요. 베고 자는 용도로…", "두나가 오늘의 문장 검사 중 🧐"],
+        catXmas: ["산타 두나다! 🎅", "두나가 선물 대신 털을 두고 갔어요 🎁", "메리 두나스마스~ ❄️"],
+        hint:  ["…로고를 콕콕콕콕콕 눌러 보세요. 누가 있을지도? 🐾", "쉿, 비밀인데요. 맨 위 '보다'를 다섯 번 눌러 보세요", "저 말고 또 누가 살아요. 로고 근처에… 🐾"],
+        covers: ["올해 읽은 책들이 날아올라요 🦋", "{n}권이 전부 나비가 됐어요!"],
       };
       let mascotBubbleTimer=null, mascotLastLine="", mascotScrollTimer=null, logoTaps=[], catTimer=null, dunaTimers=[];
       function mascotStage(pct) { return pct>=100?'done':pct>=70?'near':pct>0?'mid':'start'; }
@@ -1817,7 +1830,7 @@
         cache.books.forEach(b=>{
           for(let c=1;c<=b.totalChapters;c++){
             if(isChapterBlind(b,c)) continue;
-            ids.forEach(id=>{ const s=(b.chapters[c]?.[id]||"").trim(); if(s) pool.push({text:s,src:`${memberNameById(id)} · 《${b.title}》 Ch.${c}`}); });
+            ids.forEach(id=>{ const s=(b.chapters[c]?.[id]||"").trim(); if(Array.from(s.replace(/[\s\p{P}\p{S}]/gu,"")).length>=5) pool.push({text:s,src:`${memberNameById(id)} · 《${b.title}》 Ch.${c}`}); });
           }
         });
         return pool;
@@ -1858,10 +1871,18 @@
         // 읽을 시간: 글자당 60ms, 6~20초
         mascotBubbleTimer=setTimeout(()=>b.classList.remove('show'),Math.min(20000,6000+text.length*60));
       }
+      const pick = a => a[Math.floor(Math.random()*a.length)];
+      const isXmas = () => dayjs().month() === 11;
+      const DUNA_FOUND_KEY = "dunaFound";
+      let mascotTaps = [];
       function mascotTap() {
         const body=document.getElementById('mascot-body');
         body.classList.remove('bounce'); void body.offsetWidth; body.classList.add('bounce');
-        if(document.getElementById('duna-peek').classList.contains('up')) return mascotSay(MASCOT_LINES.cat[Math.floor(Math.random()*MASCOT_LINES.cat.length)]);
+        const now=Date.now(); mascotTaps=mascotTaps.filter(t=>now-t<3000); mascotTaps.push(now);
+        if(mascotTaps.length>=7){ mascotTaps=[]; return coverFly(); }
+        if(document.getElementById('duna-peek').classList.contains('up')) return mascotSay(pick(isXmas()?[...MASCOT_LINES.cat,...MASCOT_LINES.catXmas]:MASCOT_LINES.cat));
+        let found=false; try { found=localStorage.getItem(DUNA_FOUND_KEY)==="1"; } catch(e) {}
+        if(!found&&Math.random()<0.15) return mascotSay(pick(MASCOT_LINES.hint));
         const pct=+document.getElementById('mascot').dataset.pct||0, pool=mascotQuotePool();
         // 40% 확률로 클럽이 남긴 문장 하나를 낭독한다
         if(pool.length&&Math.random()<0.4){
@@ -1905,14 +1926,47 @@
             document.body.appendChild(p); setTimeout(()=>p.remove(),2400);
           },i*gap));
         }
-        dunaTimers.push(setTimeout(()=>mascotSay("누가 지나갔어요?! 🐾"),gap*3));
+        try { localStorage.setItem(DUNA_FOUND_KEY,"1"); } catch(e) {}
+        const xmas=isXmas(), r=Math.random(), mode=r<0.2?'walk':r<0.45?'center':'left';
+        if(xmas) snowFall();
+        dunaTimers.push(setTimeout(()=>mascotSay(xmas?"눈 위에 발자국이…?! ❄️🐾":pick(["누가 지나갔어요?! 🐾","방금 뭐가 지나갔죠? 👀","발자국이다! 따라가 볼까요?"])),gap*3));
         dunaTimers.push(setTimeout(()=>{
-          peek.style.left=left+'px'; peek.style.top=(navTop-100)+'px';
+          // 변주: 보통은 왼쪽, 가끔 가운데, 가끔 왼쪽에서 가운데로 걸어간다(오른쪽은 책벌레 자리)
+          const mid=Math.max(left,(window.innerWidth-108)/2);
+          peek.style.left=(mode==='center'?mid:left)+'px'; peek.style.top=(navTop-100)+'px';
           peek.querySelector('.duna-face').style.backgroundImage=`url(${DUNA_FACE.curious})`;
+          peek.querySelector('.duna-hat').hidden=!xmas;
           // hidden 을 벗긴 직후 한 프레임 쉬어야 아래에서 솟아오르는 전환이 보인다
           peek.className=''; void peek.offsetWidth; peek.className='up';
+          if(mode==='walk') dunaTimers.push(setTimeout(()=>{ peek.classList.add('walk'); peek.style.left=mid+'px'; },1300));
         },steps*gap+150));
         catTimer=setTimeout(dunaLeave,steps*gap+12000);
+      }
+      function snowFall() {
+        for(let i=0;i<22;i++){
+          const p=document.createElement('span'); p.className='confetti-piece'; p.textContent=i%3?'❄️':'✨';
+          p.style.left=(Math.random()*100)+'vw'; p.style.fontSize=(10+Math.random()*12)+'px';
+          p.style.setProperty('--dx',(Math.random()*60-30)+'px'); p.style.setProperty('--rot',(Math.random()*360-180)+'deg');
+          p.style.setProperty('--delay',(Math.random()*1.5)+'s'); p.style.setProperty('--dur',(3.5+Math.random()*2)+'s');
+          document.body.appendChild(p); setTimeout(()=>p.remove(),7500);
+        }
+      }
+      // 책벌레 7연타 — 올해 읽은(완독) 책 표지가 책벌레 자리에서 나비처럼 팔랑이며 날아오른다
+      function coverFly() {
+        const m=document.getElementById('mascot-body'); if(!m) return;
+        const books=cache.books.filter(b=>b.coverUrl&&chapterProgress(b).pct>=100);
+        if(!books.length) return mascotSay("아직 다 먹은 책이 없어요… 🐛");
+        const r=m.getBoundingClientRect(), x0=r.left+r.width/2-22, y0=r.top;
+        books.forEach((b,i)=>{
+          const img=document.createElement('img'); img.className='cover-fly'; img.src=b.coverUrl; img.alt='';
+          img.style.left=x0+'px'; img.style.top=y0+'px';
+          img.style.setProperty('--dx',(-40-Math.random()*(window.innerWidth-120))+'px');
+          img.style.setProperty('--dy',(-200-Math.random()*(window.innerHeight*0.55))+'px');
+          img.style.setProperty('--rot',(Math.random()*40-20)+'deg');
+          img.style.setProperty('--delay',(i*0.18)+'s'); img.style.setProperty('--dur',(2.8+Math.random()*0.8)+'s');
+          document.body.appendChild(img); setTimeout(()=>img.remove(),5200);
+        });
+        mascotSay(pick(MASCOT_LINES.covers).replace('{n}',books.length));
       }
       function dunaTap() {
         const peek=document.getElementById('duna-peek'); if(!peek.classList.contains('up')) return;
