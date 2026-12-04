@@ -117,6 +117,10 @@
       .meeting-photo-strip { display: flex; gap: 0.75rem; overflow-x: auto; padding-bottom: 0.75rem; margin-bottom: 0.75rem; scrollbar-width: thin; scroll-snap-type: x mandatory; }
       .meeting-photo-strip img { width: 120px; height: 120px; min-width: 120px; min-height: 120px; object-fit: cover; border-radius: 12px; flex-shrink: 0; cursor: pointer; transition: transform 0.3s ease, box-shadow 0.3s ease; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1); scroll-snap-align: start; }
       .meeting-photo-strip img:hover { transform: scale(1.08); box-shadow: 0 8px 20px rgba(108, 92, 231, 0.3); }
+      .meeting-mosaic { display: grid; gap: 3px; border-radius: 14px; overflow: hidden; }
+      .meeting-mosaic .meeting-photo-thumb { position: relative; display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; cursor: pointer; background: #eee; }
+      .meeting-mosaic .meeting-photo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .meeting-mosaic.is-one .meeting-photo-thumb { aspect-ratio: 16 / 10; }
       .meeting-add-section { border-top: 1px solid rgba(0, 0, 0, 0.06); padding-top: 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
       .meeting-add-form { display: flex; flex-direction: column; gap: 0.75rem; padding-top: 0.25rem; }
       .meeting-photo-upload { display: flex; flex-direction: column; gap: 0.5rem; }
@@ -1688,25 +1692,37 @@
       window.closeImageViewer = closeImageViewer;
       window.navigateImageViewer = navigateImageViewer;
 
-      function renderMeetingEventCard(event) {
+      // 모임 기록(12-04) — 모임마다 사진을 한 모자이크로 모으고, 소감은 한 줄씩. 책 색 띠·N번째 모임으로 다른 탭과 맞춘다
+      let meetFi = {};
+      function renderMeetingEventCard(event, no) {
         const posts=meetingPostsCache[event.id]||[], bTitle=event.books?.title||"책 미지정", coverUrl=event.books?.cover_url||"";
-        const creatorName=event.club_members?.display_name||"알 수 없음", isCreator=event.created_by===currentMemberId;
-        const dateStr=event.meeting_date?new Date(event.meeting_date).toLocaleDateString("ko-KR",{year:"numeric",month:"long",day:"numeric"}):"날짜 미정";
-        const myPost=posts.find(p=>p.member_id===currentMemberId);
-        const postsHtml=posts.map(post=>{
-          const photos=Array.isArray(post.photo_urls)?post.photo_urls:[], isOwner=post.member_id===currentMemberId;
-          const mName=post.club_members?.display_name||"알 수 없음";
-          const photosHtml=photos.length?`<div class="meeting-photo-strip" data-post-photos="${escapeHtml(JSON.stringify(photos))}">${photos.map((url, idx) => `<img src="${escapeHtml(url)}" alt="모임 사진" loading="lazy" data-photo-index="${idx}" class="meeting-photo-thumb"/>`).join("")}</div>`:"";
-          return `<div class="meeting-post" data-post-id="${post.id}" data-event-id="${event.id}"><div class="meeting-post-header"><span class="meeting-post-author">${escapeHtml(mName)}</span>${isOwner?`<div class="meeting-post-actions"><button class="mp-edit-btn btn-ghost !px-2 !py-1 !text-xs" data-post-id="${post.id}" data-event-id="${event.id}" data-content="${escapeHtml(post.content)}">수정</button><button class="mp-delete-btn btn-ghost !px-2 !py-1 !text-xs text-red-600" data-post-id="${post.id}" data-event-id="${event.id}">삭제</button></div>`:""}</div>${photosHtml}${post.content?`<p class="meeting-post-content">${escapeHtml(post.content)}</p>`:""}</div>`;
+        const col=meetFi[event.book_id]?.solid||"#6c5ce7", d=event.meeting_date?dayjs(event.meeting_date):null;
+        const dateStr=d?`${d.month()+1}월 ${d.date()}일 (${"일월화수목금토"[d.day()]})`:"날짜 미정";
+        const myPost=posts.some(p=>p.member_id===currentMemberId);
+        const photos=posts.flatMap(p=>Array.isArray(p.photo_urls)?p.photo_urls:[]);
+        const people=new Set(posts.map(p=>p.member_id)).size;
+        const MAX=6, shown=photos.slice(0,MAX), extra=photos.length-shown.length;
+        const cols=photos.length===1?1:photos.length===2||photos.length===4?2:3;
+        const mosaic=photos.length?`<div class="meeting-mosaic mt-3${cols===1?" is-one":""}" style="grid-template-columns:repeat(${cols},1fr)" data-post-photos="${escapeHtml(JSON.stringify(photos))}">${shown.map((url,i)=>i===shown.length-1&&extra>0
+            ?`<div class="meeting-photo-thumb" data-photo-index="${i}"><img src="${escapeHtml(url)}" alt="모임 사진" loading="lazy"/><span class="absolute inset-0 flex items-center justify-center bg-black/45 text-lg font-bold text-white">+${extra}</span></div>`
+            :`<img src="${escapeHtml(url)}" alt="모임 사진" loading="lazy" data-photo-index="${i}" class="meeting-photo-thumb"/>`).join("")}</div>`:"";
+        const rows=posts.map(post=>{
+          const n=Array.isArray(post.photo_urls)?post.photo_urls.length:0, txt=(post.content||"").trim();
+          const del=post.member_id===currentMemberId?`<button class="mp-delete-btn ml-1 shrink-0 text-[11px] text-red-500/70" data-post-id="${post.id}" data-event-id="${event.id}" aria-label="내 기록 삭제">삭제</button>`:"";
+          return `<li class="flex items-start gap-2 py-1.5 text-sm leading-relaxed"><span class="w-12 shrink-0 font-semibold text-deep">${escapeHtml(post.club_members?.display_name||"알 수 없음")}</span><p class="min-w-0 flex-1 whitespace-pre-wrap break-words text-deep/80">${txt?escapeHtml(txt):`<span class="text-deep/40">📷 사진 ${n}장</span>`}</p>${del}</li>`;
         }).join("");
-        const addFormHtml=`<div class="meeting-add-form" id="add-form-${event.id}" ${myPost?'style="display:none"':""}><textarea class="input-field text-sm" rows="2" id="post-content-${event.id}" placeholder="이번 모임 소감을 남겨보세요..."></textarea><div class="meeting-photo-upload"><label class="btn-ghost !px-3 !py-2 !text-xs cursor-pointer">📷 사진 추가 (최대 5장)<input type="file" accept="image/*" multiple id="post-photos-${event.id}" style="display:none"/></label><div class="photo-preview-strip" id="preview-${event.id}"></div></div><button class="btn-primary !text-xs mp-post-btn" data-event-id="${event.id}">기록 등록</button></div>`;
-        const toggleBtn=myPost?`<button class="btn-ghost !px-3 !py-1 !text-xs mp-toggle-form" data-event-id="${event.id}">✏️ 내 기록 수정</button>`:`<button class="btn-ghost !px-3 !py-1 !text-xs mp-toggle-form" data-event-id="${event.id}">+ 내 기록 추가</button>`;
-        return `<article class="meeting-event-card" data-event-id="${event.id}"><div class="meeting-event-header"><div class="meeting-event-meta">${coverUrl?`<img src="${escapeHtml(coverUrl)}" alt="${escapeHtml(bTitle)}" class="meeting-cover-thumb"/>`:`<div class="meeting-cover-thumb meeting-cover-placeholder">📚</div>`}<div><h3 class="meeting-event-title">${escapeHtml(bTitle)}</h3><p class="meeting-event-sub">${dateStr} · ${escapeHtml(event.location||"장소 미정")}</p><p class="meeting-event-creator">등록: ${escapeHtml(creatorName)}</p></div></div><div class="meeting-event-right"><span class="meeting-post-count">${posts.length}명 기록</span>${isAdminAuthed?`<button class="btn-ghost !px-2 !py-1 !text-xs text-red-600 mp-del-event-btn" data-event-id="${event.id}">삭제</button>`:""}</div></div><div class="meeting-posts-list">${postsHtml||`<p class="meeting-empty-posts">아직 기록이 없습니다. 첫 번째로 남겨보세요!</p>`}</div><div class="meeting-add-section">${toggleBtn}${addFormHtml}</div></article>`;
+        const addFormHtml=`<div class="meeting-add-form" id="add-form-${event.id}" style="display:none"><textarea class="input-field text-sm" rows="2" id="post-content-${event.id}" placeholder="이번 모임 소감을 남겨보세요..."></textarea><div class="meeting-photo-upload"><label class="btn-ghost !px-3 !py-2 !text-xs cursor-pointer">📷 사진 추가 (최대 5장)<input type="file" accept="image/*" multiple id="post-photos-${event.id}" style="display:none"/></label><div class="photo-preview-strip" id="preview-${event.id}"></div></div><button class="btn-primary !text-xs mp-post-btn" data-event-id="${event.id}">기록 등록</button></div>`;
+        const head=`<div class="flex items-start justify-between gap-3"><div class="min-w-0"><p class="text-[11px] font-bold tracking-[0.15em]" style="color:${col}">${no}번째 모임</p><h3 class="mt-0.5 text-lg font-bold leading-snug text-deep">${dateStr}</h3><p class="text-sm text-deep/60">📍 ${escapeHtml(event.location||"장소 미정")}</p></div><div class="flex shrink-0 flex-col items-end gap-1"><span class="text-xs font-semibold text-deep/50">👥 ${people}${photos.length?` · 📷 ${photos.length}`:""}</span>${isAdminAuthed?`<button class="mp-del-event-btn text-[11px] text-red-500/70" data-event-id="${event.id}">모임 삭제</button>`:""}</div></div>`;
+        const book=`<button type="button" class="mt-2 flex w-full items-center gap-2 text-left"${event.book_id?` data-open-book="${event.book_id}"`:""}>${coverUrl?`<img src="${escapeHtml(coverUrl)}" alt="" class="h-9 w-6 shrink-0 rounded object-cover shadow"/>`:`<span class="text-base">📚</span>`}<span class="truncate font-serif text-sm text-deep/75">《${escapeHtml(bTitle)}》</span></button>`;
+        return `<article class="meeting-event-card !p-4" data-event-id="${event.id}" style="border-top:4px solid ${col}">${head}${book}${mosaic}${rows?`<ul class="mt-3 divide-y divide-deep/5">${rows}</ul>`:`<p class="meeting-empty-posts">아직 기록이 없어요. 첫 번째로 남겨 보세요!</p>`}<div class="mt-2 border-t border-deep/5 pt-2"><button class="mp-toggle-form text-xs font-semibold text-gold" data-event-id="${event.id}">${myPost?"+ 사진·소감 더 남기기":"+ 내 기록 남기기"}</button>${addFormHtml}</div></article>`;
       }
       function renderMeetingTab() {
         if (meetingLoading) return `<main class="mx-auto max-w-content px-4 py-6 pb-28 text-center text-deep/45 text-sm">불러오는 중...</main>`;
-        const cardsHtml=meetingEventsCache.length?meetingEventsCache.map(renderMeetingEventCard).join(""):`<div class="meeting-empty-state"><p class="text-4xl mb-3">📸</p><p class="font-serif text-lg text-deep mb-1">첫 모임 기록을 남겨보세요</p><p class="text-sm text-deep/55">책을 다 읽고 모인 날의 기억을 함께 쌓아갑니다</p></div>`;
-        return `<main class="mx-auto max-w-content px-4 py-5 pb-28"><div class="meeting-tab-top"><h2 class="font-serif text-xl text-deep">모임 기록</h2><button class="btn-primary !text-sm" id="btn-new-meeting-event">+ 새 모임</button></div><div class="meeting-events-feed">${cardsHtml}</div></main>`;
+        meetFi = flowInfo();
+        const evs=meetingEventsCache, total=evs.length;
+        const nPhotos=evs.reduce((n,e)=>n+(meetingPostsCache[e.id]||[]).reduce((m,p)=>m+(Array.isArray(p.photo_urls)?p.photo_urls.length:0),0),0);
+        const cardsHtml=total?evs.map((e,i)=>renderMeetingEventCard(e,total-i)).join(""):`<div class="meeting-empty-state"><p class="text-4xl mb-3">📸</p><p class="font-serif text-lg text-deep mb-1">첫 모임 기록을 남겨보세요</p><p class="text-sm text-deep/55">책을 다 읽고 모인 날의 기억을 함께 쌓아갑니다</p></div>`;
+        return `<main class="mx-auto max-w-content px-4 py-5 pb-28"><div class="meeting-tab-top !mb-4"><div><h2 class="font-serif text-xl text-deep">모임 기록</h2>${total?`<p class="mt-0.5 text-sm text-deep/60">${dayjs().year()}년, ${total}번 모였어요${nPhotos?` · 사진 ${nPhotos}장`:""}</p>`:""}</div><button class="btn-primary !text-sm" id="btn-new-meeting-event">+ 새 모임</button></div><div class="meeting-events-feed !gap-4">${cardsHtml}</div></main>`;
       }
       function shelfCard(b) {
         const f = shelfFi[b.id], prog = chapterProgress(b), done = prog.pct >= 100;
@@ -2082,7 +2098,7 @@
 
           const photoThumb=t.closest('.meeting-photo-thumb');
           if(photoThumb){
-            const strip=photoThumb.closest('.meeting-photo-strip');
+            const strip=photoThumb.closest('[data-post-photos]');
             const photosJson=strip?.dataset.postPhotos;
             if(photosJson){
               try{
