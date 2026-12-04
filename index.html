@@ -64,6 +64,7 @@
       .cal-cell.has-range { color: #ffffff; font-weight: 600; }
       .cal-cell.is-end { outline: 2px solid rgba(26, 26, 46, 0.5); outline-offset: -2px; }
       .cal-cell.is-today { box-shadow: 0 0 0 2px #1a1a2e inset; }
+      .cal-cell .cal-day { position: relative; z-index: 6; }
       .cal-cell .cal-today-tag { position: absolute; bottom: 1px; font-size: 0.55rem; line-height: 1; }
       .cal-cell .cal-done-mark { position: absolute; top: 1px; left: 3px; font-size: 0.6rem; line-height: 1; font-weight: 700; color: #00b894; }
       .cal-cell.has-range .cal-done-mark { color: #ffffff; text-shadow: 0 0 2px rgba(0,0,0,0.4); }
@@ -525,14 +526,17 @@
         
         // 완료된 책 목록 및 읽기 기간
         const completedBooks = getCompletedBooks();
-        const completedBookPeriods = completedBooks.map(b => ({
+        const completedBookPeriods = completedBooks.filter(b => b.id !== book.id).map(b => ({
           book: b,
           period: getBookReadingPeriod(b)
         })).filter(x => x.period);
         
         if (!scheduleCalMonth[book.id]) {
+          const lastDone = Object.values(book.completedAt||{}).filter(Boolean).sort().pop() || "";
+          const spanEnd = [validGroups[validGroups.length-1]?.end||"", lastDone].sort().pop();
+          const inSpan = validGroups.length && todayStr >= validGroups[0].start && todayStr <= spanEnd && chapterProgress(book).pct < 100; // 다 읽은 책은 목표 구간이 칠해진 달을 먼저
           const active = validGroups.find(g=>todayStr>=g.start&&todayStr<=g.end) || validGroups.find(g=>g.end>=todayStr) || validGroups[validGroups.length-1];
-          scheduleCalMonth[book.id] = active ? dayjs(active.end).format('YYYY-MM') : dayjs().format('YYYY-MM');
+          scheduleCalMonth[book.id] = inSpan || !active ? dayjs().format('YYYY-MM') : dayjs(active.end).format('YYYY-MM');
         }
         const monthStart = dayjs(scheduleCalMonth[book.id]+'-01');
         const daysInMonth = monthStart.daysInMonth();
@@ -545,9 +549,7 @@
           const isToday = dateStr===todayStr, isEnd = g&&dateStr===g.end;
           
           // 해당 날짜에 완료된 책이 있는지 확인
-          const completedOnDate = completedBookPeriods.filter(x => 
-            dateStr >= x.period.start && dateStr <= x.period.end
-          );
+          const completedOnDate = completedBookPeriods.filter(x => dateStr === x.period.end);
           
           let thumbnailHtml = '';
           if (completedOnDate.length > 0) {
@@ -570,16 +572,19 @@
           const doneChs = Object.keys(book.completedAt||{}).filter(c => book.completedAt[c] === dateStr);
           const doneMark = doneChs.length ? `<span class="cal-done-mark" title="Chapter ${doneChs.join(', ')} 실제 완료">✓</span>` : '';
 
-          cells += `<div class="cal-cell ${g?g.color+' has-range':''} ${isEnd?'is-end':''} ${isToday?'is-today':''}">${d}${isToday?'<span class="cal-today-tag">오늘</span>':''}${doneMark}${thumbnailHtml}</div>`;
+          cells += `<div class="cal-cell ${g?g.color+' has-range':''} ${isEnd?'is-end':''} ${isToday?'is-today':''}"><span class="cal-day">${d}</span>${isToday?'<span class="cal-today-tag">오늘</span>':''}${doneMark}${thumbnailHtml}</div>`;
         }
         const legend = validGroups.map(g => {
           const label = g.chapters.length>1 ? `Ch${g.chapters[0]}-${g.chapters[g.chapters.length-1]}` : `Ch${g.chapters[0]}`;
           // 목표일은 그대로 두고 실제 완료일을 옆에 병기한다 (덮어쓰지 않는다)
           const doneAt = (book.completedAt||{})[g.chapters[g.chapters.length-1]];
           let doneTxt = '';
+          const late = !doneAt && g.end < todayStr, now = !doneAt && todayStr >= g.start && todayStr <= g.end;
+          if (late) doneTxt = ` <span class="font-semibold text-red-500">· 지남</span>`;
+          else if (now) doneTxt = ` <span class="font-semibold text-accent">· 지금</span>`;
           if (doneAt) {
             const gap = dayjs(doneAt).diff(dayjs(g.end),'day');
-            doneTxt = ` <span class="cal-legend-done">→ ${dayjs(doneAt).format('M/D')} (${gap>0?`+${gap}일`:gap<0?`${gap}일`:'정시'})</span>`;
+            doneTxt = ` <span class="cal-legend-done">✓ ${dayjs(doneAt).format('M/D')} (${gap>0?`+${gap}일`:gap<0?`${gap}일`:'정시'})</span>`;
           }
           return `<span class="cal-legend-chip" data-jump-month="${dayjs(g.end).format('YYYY-MM')}" data-book="${book.id}"><span class="cal-legend-dot ${g.color}"></span>${label} · ${dayjs(g.end).format('M/D')}${doneTxt}</span>`;
         }).join('');
@@ -587,12 +592,13 @@
         return `<div class="schedule-calendar">
           <div class="flex items-center justify-between mb-2">
             <span class="cal-nav-btn" data-cal-nav="prev" data-book="${book.id}">‹</span>
-            <span class="text-sm font-bold text-deep">${monthStart.format('YYYY년 M월')}</span>
+            <span class="flex items-center gap-2"><span class="text-sm font-bold text-deep">${monthStart.format('YYYY년 M월')}</span>${scheduleCalMonth[book.id]!==dayjs().format('YYYY-MM')?`<button type="button" class="rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-semibold text-accent" data-jump-month="${dayjs().format('YYYY-MM')}" data-book="${book.id}">오늘</button>`:''}</span>
             <span class="cal-nav-btn" data-cal-nav="next" data-book="${book.id}">›</span>
           </div>
           <div class="cal-grid mb-1">${['일','월','화','수','목','금','토'].map(w=>`<div class="cal-weekday">${w}</div>`).join('')}</div>
           <div class="cal-grid">${cells}</div>
           <div class="cal-legend">${legend}</div>
+          <p class="mt-2 text-[11px] text-deep/45">색 = 챕터 구간 · 테두리 = 목표일 · ✓ = 실제 끝낸 날</p>
           ${unsetLine}
         </div>`;
       }
