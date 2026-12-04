@@ -64,6 +64,7 @@
       .cal-cell.has-range { color: #ffffff; font-weight: 600; }
       .cal-cell.is-end { outline: 2px solid rgba(26, 26, 46, 0.5); outline-offset: -2px; }
       .cal-cell.is-today { box-shadow: 0 0 0 2px #1a1a2e inset; }
+      .cal-cell .cal-day { position: relative; z-index: 6; }
       .cal-cell .cal-today-tag { position: absolute; bottom: 1px; font-size: 0.55rem; line-height: 1; }
       .cal-cell .cal-done-mark { position: absolute; top: 1px; left: 3px; font-size: 0.6rem; line-height: 1; font-weight: 700; color: #00b894; }
       .cal-cell.has-range .cal-done-mark { color: #ffffff; text-shadow: 0 0 2px rgba(0,0,0,0.4); }
@@ -499,6 +500,50 @@
         return { start: firstStart, end: lastEnd };
       }
       
+      const TL_TINT = ['#ece8ff','#d8f3ec','#ffe2ec','#dde9ff','#fff0cc','#f1e2ff','#d6f2f1','#ffe6dc'];
+      const TL_SOLID = ['#8e7cf0','#2eb89c','#ec6c9c','#5b93ee','#e8aa2e','#a978ea','#27aaa5','#ef8462'];
+      // 2026 독서 흐름 — 책마다 가장 이른 기록일(_start·목표일·완료일)을 시작으로, 다음 책 시작 전날까지 잇는다(12-04)
+      // 사이트를 만들기 전에 읽은 책(1·2번째)은 연초부터 순서대로 읽었다(미라님 12-04). 날짜 기록이 없어 그 구간을 책 순서대로 똑같이 나누고 approx 로 표시한다
+      function bookTimeline() {
+        const rows = cache.books.map(b => {
+          const s = b.schedules || {};
+          const tg = Object.keys(s).filter(k => !k.startsWith('_') && s[k]).map(k => s[k]);
+          const dn = Object.values(b.completedAt || {}).filter(Boolean);
+          return { book: b, start: [s._start, ...tg, ...dn].filter(Boolean).sort()[0] || "", last: [...tg, ...dn].sort().pop() || "" };
+        });
+        const dated = rows.filter(r => r.start).sort((a,b) => a.start.localeCompare(b.start));
+        const bNo = b => parseInt(String(b.id).replace(/\D/g,""),10) || 0;
+        let undated = rows.filter(r => !r.start && r.book.finalAt).map(r => r.book).sort((a,b) => bNo(a) - bNo(b));
+        const early = [];
+        if (undated.length && dated.length) {
+          const y0 = dayjs(dated[0].start).startOf('year'), span = dayjs(dated[0].start).diff(y0,'day');
+          if (span >= undated.length) {
+            undated.forEach((b,i) => { const a = Math.round(span*i/undated.length), z = Math.round(span*(i+1)/undated.length);
+              early.push({ book: b, start: y0.add(a,'day').format('YYYY-MM-DD'), last: y0.add(z-1,'day').format('YYYY-MM-DD'), approx: true }); });
+            undated = [];
+          }
+        }
+        dated.unshift(...early);
+        return { undated, rows: dated.map((r,i) => ({ book: r.book, start: r.start, approx: !!r.approx,
+          end: dated[i+1] ? dayjs(dated[i+1].start).subtract(1,'day').format('YYYY-MM-DD') : (r.last || r.start),
+          tint: TL_TINT[i % TL_TINT.length], solid: TL_SOLID[i % TL_SOLID.length] })) };
+      }
+      function renderReadingFlow() {
+        const { rows, undated } = bookTimeline(); if (!rows.length && !undated.length) return "";
+        const today = dayjs().format('YYYY-MM-DD'), y0 = dayjs().startOf('year'), yDays = dayjs().endOf('year').diff(y0,'day') + 1;
+        const pct = d => Math.max(0, Math.min(100, dayjs(d).diff(y0,'day') / yDays * 100));
+        const firstPct = rows.length ? pct(rows[0].start) : 100;
+        const pre = undated.length && firstPct > 0 ? `<div class="absolute inset-y-0 left-0" style="width:${firstPct}%;background:repeating-linear-gradient(135deg,rgba(26,26,46,0.07) 0 4px,transparent 4px 8px)" title="사이트 이전 — 기간 기록 없음"></div>` : "";
+        const segs = rows.map(x => { const l = pct(x.start), w = Math.max(0.8, pct(dayjs(x.end).add(1,'day').format('YYYY-MM-DD')) - l), fut = x.start > today;
+          return `<button type="button" data-open-book="${x.book.id}" class="absolute inset-y-0 border-r border-white" style="left:${l}%;width:${w}%;background:${x.approx?`repeating-linear-gradient(135deg,rgba(255,255,255,.28) 0 4px,transparent 4px 8px),${x.solid}`:x.solid};${fut?'opacity:.4;':''}" title="${escapeHtml(x.book.title)}${x.approx?' (날짜 기록 전)':''}" aria-label="${escapeHtml(x.book.title)}"></button>`; }).join("");
+        const nowMark = `<div class="pointer-events-none absolute -inset-y-1 w-0.5 rounded bg-deep" style="left:${pct(today)}%"></div>`;
+        const months = `<div class="mt-1 grid grid-cols-12 text-center text-[9px] text-deep/40">${Array.from({length:12},(_,i)=>`<span>${i+1}</span>`).join("")}</div>`;
+        const ea = rows.filter(x => x.approx), earlyLabel = ea.length ? `${dayjs(ea[0].start).month()+1}~${dayjs(ea[ea.length-1].end).month()+1}월` : "";
+        const list = rows.map((x,i) => { const fut = x.start > today, now = !fut && today <= x.end && chapterProgress(x.book).pct < 100, n = dayjs(x.end).diff(dayjs(x.start),'day') + 1;
+          return `<li><button type="button" data-open-book="${x.book.id}" class="flex w-full items-center gap-3 rounded-xl py-1.5 pl-1.5 pr-3 text-left" style="background:${x.tint}${fut?';opacity:.6':''}"><span class="h-10 w-1 shrink-0 rounded-full" style="background:${x.solid}"></span>${x.book.coverUrl?`<img src="${escapeHtml(x.book.coverUrl)}" alt="" loading="lazy" class="h-10 w-7 shrink-0 rounded-sm object-cover shadow-sm">`:`<span class="h-10 w-7 shrink-0 rounded-sm bg-deep/10"></span>`}<span class="min-w-0 flex-1"><span class="block truncate text-sm font-semibold text-deep">${escapeHtml(x.book.title)}</span><span class="block text-[11px] text-deep/55">${x.approx?`${earlyLabel} 중 · ${i+1}번째 · 날짜 기록 전`:`${dayjs(x.start).format('M/D')} – ${dayjs(x.end).format('M/D')} · ${n}일`}</span></span>${now?`<span class="shrink-0 rounded-full bg-deep px-2 py-0.5 text-[10px] font-bold text-white">읽는 중</span>`:fut?`<span class="shrink-0 text-[10px] font-semibold text-deep/50">예정</span>`:""}</button></li>`; }).join("");
+        const pre2 = undated.length ? `<p class="mt-3 text-[11px] text-deep/50">사이트를 만들기 전에 읽은 책 · 기간 기록 없음</p><div class="mt-1.5 flex flex-wrap gap-1.5">${undated.map(b=>`<button type="button" data-open-book="${b.id}" class="flex items-center gap-1.5 rounded-lg bg-deep/5 py-1 pl-1 pr-2.5 text-xs font-medium text-deep/75">${b.coverUrl?`<img src="${escapeHtml(b.coverUrl)}" alt="" loading="lazy" class="h-7 w-5 rounded-sm object-cover">`:""}${escapeHtml(b.title)}</button>`).join("")}</div>` : "";
+        return `<section class="mb-6 rounded-2xl bg-white/95 p-4 shadow-lg"><h3 class="font-serif text-lg font-bold text-deep">${dayjs().format('YYYY')} 독서 흐름</h3><p class="mt-0.5 text-xs text-deep/55">언제 어떤 책을 함께 읽었는지 한눈에</p><div class="relative mt-3 h-6 overflow-hidden rounded-full bg-deep/5">${pre}${segs}</div><div class="relative">${nowMark.replace('-inset-y-1','-top-7 h-7')}</div>${months}<ul class="mt-3 grid gap-1.5">${list}</ul>${pre2}</section>`;
+      }
       function computeScheduleGroups(book) {
         const raw = book.schedules || {};
         const groups = [];
@@ -523,16 +568,13 @@
         const unsetChapters = groups.filter(g=>g.unset).flatMap(g=>g.chapters);
         const todayStr = dayjs().format('YYYY-MM-DD');
         
-        // 완료된 책 목록 및 읽기 기간
-        const completedBooks = getCompletedBooks();
-        const completedBookPeriods = completedBooks.map(b => ({
-          book: b,
-          period: getBookReadingPeriod(b)
-        })).filter(x => x.period);
         
         if (!scheduleCalMonth[book.id]) {
+          const lastDone = Object.values(book.completedAt||{}).filter(Boolean).sort().pop() || "";
+          const spanEnd = [validGroups[validGroups.length-1]?.end||"", lastDone].sort().pop();
+          const inSpan = validGroups.length && todayStr >= validGroups[0].start && todayStr <= spanEnd && chapterProgress(book).pct < 100; // 다 읽은 책은 목표 구간이 칠해진 달을 먼저
           const active = validGroups.find(g=>todayStr>=g.start&&todayStr<=g.end) || validGroups.find(g=>g.end>=todayStr) || validGroups[validGroups.length-1];
-          scheduleCalMonth[book.id] = active ? dayjs(active.end).format('YYYY-MM') : dayjs().format('YYYY-MM');
+          scheduleCalMonth[book.id] = inSpan || !active ? dayjs().format('YYYY-MM') : dayjs(active.end).format('YYYY-MM');
         }
         const monthStart = dayjs(scheduleCalMonth[book.id]+'-01');
         const daysInMonth = monthStart.daysInMonth();
@@ -544,42 +586,22 @@
           const g = validGroups.find(x=>dateStr>=x.start&&dateStr<=x.end);
           const isToday = dateStr===todayStr, isEnd = g&&dateStr===g.end;
           
-          // 해당 날짜에 완료된 책이 있는지 확인
-          const completedOnDate = completedBookPeriods.filter(x => 
-            dateStr >= x.period.start && dateStr <= x.period.end
-          );
-          
-          let thumbnailHtml = '';
-          if (completedOnDate.length > 0) {
-            const displayBooks = completedOnDate.slice(0, 2);
-            const remainingCount = completedOnDate.length - 2;
-            
-            thumbnailHtml = '<div class="cal-thumbnails">';
-            displayBooks.forEach(item => {
-              const coverUrl = item.book.coverUrl || '';
-              if (coverUrl) {
-                thumbnailHtml += `<img src="${escapeHtml(coverUrl)}" alt="${escapeHtml(item.book.title)}" class="cal-thumbnail" data-open-book="${item.book.id}" title="${escapeHtml(item.book.title)}"/>`;
-              }
-            });
-            if (remainingCount > 0) {
-              thumbnailHtml += `<span class="cal-thumbnail-more">+${remainingCount}</span>`;
-            }
-            thumbnailHtml += '</div>';
-          }
-          
           const doneChs = Object.keys(book.completedAt||{}).filter(c => book.completedAt[c] === dateStr);
           const doneMark = doneChs.length ? `<span class="cal-done-mark" title="Chapter ${doneChs.join(', ')} 실제 완료">✓</span>` : '';
 
-          cells += `<div class="cal-cell ${g?g.color+' has-range':''} ${isEnd?'is-end':''} ${isToday?'is-today':''}">${d}${isToday?'<span class="cal-today-tag">오늘</span>':''}${doneMark}${thumbnailHtml}</div>`;
+          cells += `<div class="cal-cell ${g?g.color+' has-range':''} ${isEnd?'is-end':''} ${isToday?'is-today':''}"><span class="cal-day">${d}</span>${isToday?'<span class="cal-today-tag">오늘</span>':''}${doneMark}</div>`;
         }
         const legend = validGroups.map(g => {
           const label = g.chapters.length>1 ? `Ch${g.chapters[0]}-${g.chapters[g.chapters.length-1]}` : `Ch${g.chapters[0]}`;
           // 목표일은 그대로 두고 실제 완료일을 옆에 병기한다 (덮어쓰지 않는다)
           const doneAt = (book.completedAt||{})[g.chapters[g.chapters.length-1]];
           let doneTxt = '';
+          const late = !doneAt && g.end < todayStr, now = !doneAt && todayStr >= g.start && todayStr <= g.end;
+          if (late) doneTxt = ` <span class="font-semibold text-red-500">· 지남</span>`;
+          else if (now) doneTxt = ` <span class="font-semibold text-accent">· 지금</span>`;
           if (doneAt) {
             const gap = dayjs(doneAt).diff(dayjs(g.end),'day');
-            doneTxt = ` <span class="cal-legend-done">→ ${dayjs(doneAt).format('M/D')} (${gap>0?`+${gap}일`:gap<0?`${gap}일`:'정시'})</span>`;
+            doneTxt = ` <span class="cal-legend-done">✓ ${dayjs(doneAt).format('M/D')} (${gap>0?`+${gap}일`:gap<0?`${gap}일`:'정시'})</span>`;
           }
           return `<span class="cal-legend-chip" data-jump-month="${dayjs(g.end).format('YYYY-MM')}" data-book="${book.id}"><span class="cal-legend-dot ${g.color}"></span>${label} · ${dayjs(g.end).format('M/D')}${doneTxt}</span>`;
         }).join('');
@@ -587,12 +609,13 @@
         return `<div class="schedule-calendar">
           <div class="flex items-center justify-between mb-2">
             <span class="cal-nav-btn" data-cal-nav="prev" data-book="${book.id}">‹</span>
-            <span class="text-sm font-bold text-deep">${monthStart.format('YYYY년 M월')}</span>
+            <span class="flex items-center gap-2"><span class="text-sm font-bold text-deep">${monthStart.format('YYYY년 M월')}</span>${scheduleCalMonth[book.id]!==dayjs().format('YYYY-MM')?`<button type="button" class="rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-semibold text-accent" data-jump-month="${dayjs().format('YYYY-MM')}" data-book="${book.id}">오늘</button>`:''}</span>
             <span class="cal-nav-btn" data-cal-nav="next" data-book="${book.id}">›</span>
           </div>
           <div class="cal-grid mb-1">${['일','월','화','수','목','금','토'].map(w=>`<div class="cal-weekday">${w}</div>`).join('')}</div>
           <div class="cal-grid">${cells}</div>
           <div class="cal-legend">${legend}</div>
+          <p class="mt-2 text-[11px] text-deep/45">색 = 챕터 구간 · 테두리 = 목표일 · ✓ = 실제 끝낸 날</p>
           ${unsetLine}
         </div>`;
       }
@@ -1655,7 +1678,7 @@
         return `<main class="mx-auto max-w-content px-4 py-5 pb-28"><div class="meeting-tab-top"><h2 class="font-serif text-xl text-deep">모임 기록</h2><button class="btn-primary !text-sm" id="btn-new-meeting-event">+ 새 모임</button></div><div class="meeting-events-feed">${cardsHtml}</div></main>`;
       }
       function renderBookshelfTab() {
-        return `<main class="mx-auto max-w-content px-4 py-5 pb-28"><section class="relative overflow-hidden rounded-3xl p-6 bg-gradient-to-br from-deep to-deep-soft shadow-2xl"><div class="relative z-10"><h2 class="font-serif text-2xl font-bold text-white mb-2">2026 북쉘프</h2><p class="text-white/70 text-sm mb-6">올해 함께 읽은 책들을 만나보세요</p><div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">${cache.books.map(b=>`<button type="button" class="group text-left" data-open-book="${b.id}"><div class="bg-white/95 backdrop-blur-xl rounded-2xl p-5 shadow-lg border border-white/20 hover:shadow-2xl transition-all duration-300 hover:bg-white hover:-translate-y-1"><div class="flex gap-4"><div class="flex-shrink-0 w-28 h-40"><div class="book-card h-full">${b.coverUrl?`<img src="${escapeHtml(b.coverUrl)}" alt="${escapeHtml(b.title)}" loading="lazy"/>`:`<div class="book-card-placeholder h-full"><div class="book-title text-xs">${escapeHtml(b.title)}</div></div>`}</div></div><div class="flex-1 min-w-0"><h3 class="font-bold text-deep text-lg mb-2 truncate">${escapeHtml(b.title)}</h3><p class="text-sm text-deep/70 mb-3 truncate">${escapeHtml(b.author||"저자 미입력")}</p><span class="guide-badge text-xs">🚩 길잡이: ${escapeHtml(memberNameById(b.guideId))}</span></div></div></div></button>`).join("")}</div></div></section></main>`;
+        return `<main class="mx-auto max-w-content px-4 py-5 pb-28"><section class="relative overflow-hidden rounded-3xl p-6 bg-gradient-to-br from-deep to-deep-soft shadow-2xl"><div class="relative z-10"><h2 class="font-serif text-2xl font-bold text-white mb-2">2026 북쉘프</h2><p class="text-white/70 text-sm mb-6">올해 함께 읽은 책들을 만나보세요</p>${renderReadingFlow()}<div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">${cache.books.map(b=>`<button type="button" class="group text-left" data-open-book="${b.id}"><div class="bg-white/95 backdrop-blur-xl rounded-2xl p-5 shadow-lg border border-white/20 hover:shadow-2xl transition-all duration-300 hover:bg-white hover:-translate-y-1"><div class="flex gap-4"><div class="flex-shrink-0 w-28 h-40"><div class="book-card h-full">${b.coverUrl?`<img src="${escapeHtml(b.coverUrl)}" alt="${escapeHtml(b.title)}" loading="lazy"/>`:`<div class="book-card-placeholder h-full"><div class="book-title text-xs">${escapeHtml(b.title)}</div></div>`}</div></div><div class="flex-1 min-w-0"><h3 class="font-bold text-deep text-lg mb-2 truncate">${escapeHtml(b.title)}</h3><p class="text-sm text-deep/70 mb-3 truncate">${escapeHtml(b.author||"저자 미입력")}</p><span class="guide-badge text-xs">🚩 길잡이: ${escapeHtml(memberNameById(b.guideId))}</span></div></div></div></button>`).join("")}</div></div></section></main>`;
       }
       function renderHallTab() {
         const gn=id=>memberList().find(m=>m.id===id)?.display_name||"알 수 없음";
