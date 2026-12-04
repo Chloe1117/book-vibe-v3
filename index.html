@@ -89,6 +89,8 @@
         .cal-thumbnail-more { font-size: 9px; padding: 1px 3px; min-width: 16px; }
       }
       .reading-tab-container { padding: 24px; }
+      .ch-card > summary { list-style: none; } .ch-card > summary::-webkit-details-marker { display: none; }
+      .ch-card[open] .ch-chev { transform: rotate(90deg); } .ch-chev { display: inline-block; transition: transform .15s; }
       .book-info-section { margin-bottom: 40px; }
       .schedule-section { margin-bottom: 32px; }
       .schedule-display { background: rgba(255, 255, 255, 0.95); border: 1px solid rgba(0, 0, 0, 0.08); border-radius: 1.25rem; padding: 1.75rem; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08); }
@@ -1352,13 +1354,13 @@
         const books = cache.books.filter(finalPending); if (!books.length) return "";
         return books.map(b => {
           const g = memberNameById(b.guideId) || "길잡이";
-          if (isGuideFor(b)) return `<section class="paper-panel mb-6 rounded-2xl border-2 border-gold/60 p-5 shadow-lg"><p class="text-[11px] font-bold tracking-[0.2em] text-gold">🦋 완독 · 길잡이 할 일</p><h3 class="mt-1 font-serif text-xl font-bold text-deep">올해의 문장을 골라 주세요</h3><p class="mt-0.5 text-sm text-deep/60">《${escapeHtml(b.title)}》 ${b.totalChapters}챕터를 모두 마쳤어요</p><ol class="mt-2 list-decimal space-y-0.5 pl-5 text-sm text-deep/75"><li>아래 버튼으로 모두의 문장을 엽니다</li><li>마음에 드는 구절의 <b>「최종 선택」</b>을 누르고, 그 안에서 <b>한 문장</b>을 고릅니다</li><li>「올해의 문장」 탭에 올라가면 끝이에요</li></ol><button type="button" class="btn-primary mt-4 w-full" data-open-book="${b.id}">문장 고르러 가기</button></section>`;
+          if (isGuideFor(b)) return `<section class="paper-panel mb-6 rounded-2xl border-2 border-gold/60 p-5 shadow-lg"><p class="text-[11px] font-bold tracking-[0.2em] text-gold">🦋 완독 · 길잡이 할 일</p><h3 class="mt-1 text-lg font-extrabold text-deep">올해의 문장을 골라 주세요</h3><p class="mt-0.5 text-sm text-deep/60">《${escapeHtml(b.title)}》 ${b.totalChapters}챕터를 모두 마쳤어요</p><ol class="mt-2 list-decimal space-y-0.5 pl-5 text-sm text-deep/75"><li>아래 버튼으로 모두의 문장을 엽니다</li><li>마음에 드는 구절의 <b>「최종 선택」</b>을 누르고, 그 안에서 <b>한 문장</b>을 고릅니다</li><li>「올해의 문장」 탭에 올라가면 끝이에요</li></ol><button type="button" class="btn-primary mt-4 w-full" data-open-book="${b.id}">문장 고르러 가기</button></section>`;
           return `<section class="paper-panel mb-6 rounded-2xl border border-gold/30 px-5 py-4 shadow-sm"><p class="text-sm text-deep/80">🦋 《${escapeHtml(b.title)}》 완독! 길잡이 <b>${escapeHtml(g)}</b>님이 올해의 문장을 고르고 있어요.</p></section>`;
         }).join("");
       }
       function renderAdventCard() {
         const today = adventDay(); if (!today || !currentMemberId) return "";
-        if (adventLate()) return `<section id="advent-card" class="paper-panel rounded-2xl border border-gold/20 p-5 shadow-lg mb-6 bg-gradient-to-br from-white to-gold/5"><h3 class="font-serif text-xl font-bold text-deep">🎄 12월 문장 달력</h3><p class="mt-1 mb-3 text-xs text-deep/55">달력이 끝났어요. 결과는 1월 7일까지 볼 수 있어요</p><button type="button" class="btn-primary w-full" data-advent-day="31">🎁 우리의 결과 보기</button></section>`;
+        if (adventLate()) return `<section id="advent-card" class="paper-panel rounded-2xl border border-gold/20 p-5 shadow-lg mb-6 bg-gradient-to-br from-white to-gold/5"><h3 class="text-lg font-extrabold text-deep">🎄 12월 문장 달력</h3><p class="mt-1 mb-3 text-xs text-deep/55">달력이 끝났어요. 결과는 1월 7일까지 볼 수 있어요</p><button type="button" class="btn-primary w-full" data-advent-day="31">🎁 우리의 결과 보기</button></section>`;
         const log = adventLog(), todo = d => !(d in log) || (d<31 && !log[d] && !!adventPick(d)), left = Array.from({length:today},(_,i)=>i+1).filter(todo).length;
         const door = d => {
           if (d>today) return `<span class="advent-door locked" role="img" aria-label="${d}일, 아직 열 수 없어요">${d}</span>`;
@@ -1366,7 +1368,7 @@
           return `<button type="button" class="advent-door ${open?"opened":"ready"}${d===today?" today":""}" data-advent-day="${d}" aria-label="${d}일 ${open?"다시 보기":"문 열기"}">${open?(d===31?"🎁":todo(d)?"❔":hit?"💗":"📖"):d}</button>`;
         };
         const shown = adventAll ? Array.from({length:31},(_,i)=>i+1) : Array.from({length:7},(_,i)=>Math.floor((today-1)/7)*7+i+1).filter(d => d<=31);
-        return `<section id="advent-card" class="paper-panel rounded-2xl border border-gold/20 p-5 shadow-lg mb-6 bg-gradient-to-br from-white to-gold/5"><div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-bold tracking-[0.2em] text-gold">DECEMBER ${ADVENT_YEAR}</p><h3 class="mt-1 font-serif text-xl font-bold text-deep">🎄 12월 문장 달력</h3></div><button type="button" class="btn-ghost shrink-0 !px-3 !py-1.5 !text-xs" data-advent-all="1">${adventAll?"접기":"전체 보기"}</button></div><p class="mt-1 mb-3 text-xs text-deep/55">${left?`하루에 한 문장. 아직 풀지 않은 문이 ${left}개 있어요`:today<31?"오늘의 문장을 열었어요. 내일 또 만나요":"모든 문을 열었어요 🎉"}</p><div class="advent-grid">${shown.map(door).join("")}</div></section>`;
+        return `<section id="advent-card" class="paper-panel rounded-2xl border border-gold/20 p-5 shadow-lg mb-6 bg-gradient-to-br from-white to-gold/5"><div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-bold tracking-[0.2em] text-gold">DECEMBER ${ADVENT_YEAR}</p><h3 class="mt-1 text-lg font-extrabold text-deep">🎄 12월 문장 달력</h3></div><button type="button" class="btn-ghost shrink-0 !px-3 !py-1.5 !text-xs" data-advent-all="1">${adventAll?"접기":"전체 보기"}</button></div><p class="mt-1 mb-3 text-xs text-deep/55">${left?`하루에 한 문장. 아직 풀지 않은 문이 ${left}개 있어요`:today<31?"오늘의 문장을 열었어요. 내일 또 만나요":"모든 문을 열었어요 🎉"}</p><div class="advent-grid">${shown.map(door).join("")}</div></section>`;
       }
       function adventRefresh() { const el = document.getElementById("advent-card"); if (el) el.outerHTML = renderAdventCard(); }
       function renderAdventModal(day) {
@@ -1504,12 +1506,12 @@
           const v = n => escapeHtml(peekDraft[n]||"");
           const rows = [0,1,2].map(i => `<fieldset class="rounded-xl border border-deep/10 bg-white/80 p-3 grid gap-2"><legend class="px-1 text-[11px] font-semibold text-deep/50">후보 ${i+1}${i===0?" (필수)":" (선택)"}</legend><input class="input-field text-sm" name="title-${i}" value="${v(`title-${i}`)}" maxlength="120" placeholder="책 제목" ${i===0?"required":""}/><input class="input-field text-sm" name="author-${i}" value="${v(`author-${i}`)}" maxlength="60" placeholder="작가"/><input class="input-field text-sm" name="reason-${i}" value="${v(`reason-${i}`)}" maxlength="200" placeholder="선정 사유 한 줄"/></fieldset>`).join("");
           const drawer = candidatesCache.filter(c => c.status==="drawer");
-          return wrap(`<p class="text-[11px] font-bold tracking-[0.2em] text-gold">NEXT BOOK · 길잡이 ${escapeHtml(memberNameById(currentMemberId))}님 차례</p><h3 class="mt-1 font-serif text-xl font-bold text-deep">🧭 다음 책을 선정하고 등록하세요</h3><p class="mt-1 text-xs text-deep/55">후보는 1~3권 올릴 수 있어요.${st.end?` 지금 책 일정은 ${dayjs(st.end).format('M/D')}에 끝나요.`:""} 이 카드는 아직 길잡이에게만 보여요.</p>${drawer.length?`<div class="mt-3"><p class="text-[11px] font-semibold text-deep/45 mb-1.5">📦 언젠가 읽을 책 서랍</p><div class="flex flex-wrap gap-1.5">${drawer.map(d=>`<button type="button" class="rounded-full border border-deep/15 px-2.5 py-1 text-[11px] text-deep/70 hover:border-gold hover:text-gold" data-peek-drawer="1" data-title="${escapeHtml(d.title)}" data-author="${escapeHtml(d.author||"")}">${escapeHtml(d.title)}</button>`).join("")}</div></div>`:""}<form id="form-propose-candidates" class="mt-4 grid gap-3"><input type="hidden" name="mode" value="new"/>${rows}<button class="btn-primary w-full">모두에게 공개</button></form>`);
+          return wrap(`<p class="text-[11px] font-bold tracking-[0.2em] text-gold">NEXT BOOK · 길잡이 ${escapeHtml(memberNameById(currentMemberId))}님 차례</p><h3 class="mt-1 text-lg font-extrabold text-deep">🧭 다음 책을 선정하고 등록하세요</h3><p class="mt-1 text-xs text-deep/55">후보는 1~3권 올릴 수 있어요.${st.end?` 지금 책 일정은 ${dayjs(st.end).format('M/D')}에 끝나요.`:""} 이 카드는 아직 길잡이에게만 보여요.</p>${drawer.length?`<div class="mt-3"><p class="text-[11px] font-semibold text-deep/45 mb-1.5">📦 언젠가 읽을 책 서랍</p><div class="flex flex-wrap gap-1.5">${drawer.map(d=>`<button type="button" class="rounded-full border border-deep/15 px-2.5 py-1 text-[11px] text-deep/70 hover:border-gold hover:text-gold" data-peek-drawer="1" data-title="${escapeHtml(d.title)}" data-author="${escapeHtml(d.author||"")}">${escapeHtml(d.title)}</button>`).join("")}</div></div>`:""}<form id="form-propose-candidates" class="mt-4 grid gap-3"><input type="hidden" name="mode" value="new"/>${rows}<button class="btn-primary w-full">모두에게 공개</button></form>`);
         }
         if (st.stage===3) {
           const p = st.picked, reg = st.reg, isG = p.proposed_by===currentMemberId;
           const sched = reg ? bookEndDate(reg) : "";
-          return wrap(`<p class="text-[11px] font-bold tracking-[0.2em] text-gold">NEXT BOOK</p><h3 class="mt-1 font-serif text-xl font-bold text-deep">🎉 다음 책은 《${escapeHtml(p.title)}》</h3><p class="mt-1 text-sm text-deep/60">${escapeHtml(p.author||"")}${p.author?" · ":""}길잡이 ${escapeHtml(memberNameById(p.proposed_by))}${reg?` · ${reg.totalChapters}장`:""}${sched?` · ${dayjs(sched).format('M/D')}까지`:""}</p><p class="mt-1">${kyoboLink(p.title,p.author)}</p>${reg?`<p class="mt-2 text-[11px] text-deep/40">북쉘프에 등록됐어요. 관리자가 이달의 책으로 바꾸면 시작돼요.</p>${isG?`<button type="button" class="btn-ghost mt-3 !px-3 !py-1.5 !text-xs" data-peek-schedule="${reg.id}">📅 챕터별 일정 ${sched?"수정":"설정"}</button>`:""}`:currentMemberId==='chloe'?`<p class="mt-2 text-[11px] text-deep/40">빈 책 자리가 없어 등록되지 않았어요. 설정 탭에서 자리를 추가해 주세요.</p>`:""}`);
+          return wrap(`<p class="text-[11px] font-bold tracking-[0.2em] text-gold">NEXT BOOK</p><h3 class="mt-1 text-lg font-extrabold text-deep">🎉 다음 책은 《${escapeHtml(p.title)}》</h3><p class="mt-1 text-sm text-deep/60">${escapeHtml(p.author||"")}${p.author?" · ":""}길잡이 ${escapeHtml(memberNameById(p.proposed_by))}${reg?` · ${reg.totalChapters}장`:""}${sched?` · ${dayjs(sched).format('M/D')}까지`:""}</p><p class="mt-1">${kyoboLink(p.title,p.author)}</p>${reg?`<p class="mt-2 text-[11px] text-deep/40">북쉘프에 등록됐어요. 관리자가 이달의 책으로 바꾸면 시작돼요.</p>${isG?`<button type="button" class="btn-ghost mt-3 !px-3 !py-1.5 !text-xs" data-peek-schedule="${reg.id}">📅 챕터별 일정 ${sched?"수정":"설정"}</button>`:""}`:currentMemberId==='chloe'?`<p class="mt-2 text-[11px] text-deep/40">빈 책 자리가 없어 등록되지 않았어요. 설정 탭에서 자리를 추가해 주세요.</p>`:""}`);
         }
         const guide = pr.list[0].proposed_by, isGuide = guide===currentMemberId;
         const others = Math.max(1, memberList().filter(m => m.id!==guide).length);
@@ -1546,7 +1548,7 @@
                             : pr.list.some(c => !peekIsOpen(c.id)) ? `${escapeHtml(memberNameById(guide))}님이 다음 책 후보를 포장해 뒀어요. 풀어 보고 끌리면 🔖 — 모두 🔖 하면 길잡이가 확정해요`
                             : `${escapeHtml(memberNameById(guide))}님이 고른 후보예요. 끌리는 책에 🔖, 읽은 책엔 📚 — 모두 🔖 하면 길잡이가 확정해요`;
         const add = isGuide && pr.list.length<3 ? `<button type="button" class="mt-3 w-full rounded-xl border border-dashed border-deep/20 py-2 text-xs font-medium text-deep/50 hover:border-gold hover:text-gold" data-peek-propose="add">＋ 후보 추가</button>` : "";
-        return wrap(`<div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-bold tracking-[0.2em] text-gold">NEXT BOOK PEEK</p><h3 class="mt-1 font-serif text-xl font-bold text-deep">📚 다음 책 엿보기</h3></div><span class="shrink-0 rounded-full bg-gold/10 px-2.5 py-1 text-[11px] font-bold text-gold">${dTxt}</span></div><p class="mt-1 text-xs text-deep/55">${sub}</p><ul class="mt-4 space-y-3">${cards}</ul>${add}`);
+        return wrap(`<div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-bold tracking-[0.2em] text-gold">NEXT BOOK PEEK</p><h3 class="mt-1 text-lg font-extrabold text-deep">📚 다음 책 엿보기</h3></div><span class="shrink-0 rounded-full bg-gold/10 px-2.5 py-1 text-[11px] font-bold text-gold">${dTxt}</span></div><p class="mt-1 text-xs text-deep/55">${sub}</p><ul class="mt-4 space-y-3">${cards}</ul>${add}`);
       }
       async function peekToggle(cid, kind) {
         const ex = myCandReact(cid, kind);
@@ -1556,6 +1558,8 @@
         await loadCandidates(); renderApp();
       }
 
+      // 이달의 책(12-04) — 챕터 9개 × 멤버 문장을 모두 펼치면 화면이 1만 px를 넘는다. 최근 챕터만 펼치고 나머지는 한 줄로 접는다
+      const chOpen = {};
       function renderReadingTab() {
         const sel=cache.books.find(b=>b.id===currentBookId)||cache.books[0];
         if (!sel) return `<main class="mx-auto max-w-content px-4 py-6 pb-28 text-sm text-deep/55">불러오는 중...</main>`;
@@ -1564,6 +1568,8 @@
         const highestDone=submitted.length?Math.max(...submitted):0;
         const defaultChapter=Math.min(highestDone+1,sel.totalChapters);
         const chapterOpts=Array.from({length:sel.totalChapters},(_,i)=>i+1).map(n=>`<option value="${n}" ${n===defaultChapter?'selected':''}>Chapter ${n}</option>`).join("");
+        let lastCh=0; for(let c=1;c<=sel.totalChapters;c++) if(Object.values(sel.chapters[c]||{}).some(v=>String(v||"").trim())) lastCh=c;
+        if(!lastCh) lastCh=defaultChapter;
         const rows=Array.from({length:sel.totalChapters},(_,i)=>i+1).map(c=>{
           const blind=isChapterBlind(sel,c);
           const active=activeMembers(sel);
@@ -1572,7 +1578,8 @@
           const doneBadge=doneAt
             ?`<span class="text-xs font-medium text-sage bg-sage/10 px-2 py-1 rounded-full whitespace-nowrap">✓ ${dayjs(doneAt).format('M/D')} 완료</span>`
             :(isChapterComplete(sel,c)?`<span class="text-xs font-medium text-deep/35 bg-deep/5 px-2 py-1 rounded-full whitespace-nowrap">완료 · 날짜 미기록</span>`:"");
-          return `<section class="mt-4 rounded-2xl border border-white/10 bg-white/80 p-4 shadow-sm hover:shadow-md transition-shadow"><div class="mb-3 flex items-center justify-between gap-2"><h4 class="font-bold text-deep text-lg">Chapter ${c}</h4><div class="flex items-center gap-1.5">${doneBadge}<span class="text-xs font-medium text-gold bg-gold/10 px-2 py-1 rounded-full whitespace-nowrap">${sub}/${active.length} 작성</span></div></div><ul class="space-y-3">${memberList().map(m=>{
+          const key=`${sel.id}:${c}`, open=key in chOpen?chOpen[key]:c===lastCh;
+          return `<details class="ch-card mt-3 rounded-2xl border border-white/10 bg-white/85 shadow-sm" data-ch-key="${key}"${open?" open":""}><summary class="flex cursor-pointer items-center justify-between gap-2 p-4"><h4 class="flex items-center gap-1.5 text-base font-bold text-deep"><span class="ch-chev text-xs text-deep/40">▶</span>Chapter ${c}</h4><div class="flex items-center gap-1.5">${doneBadge}<span class="text-xs font-medium text-gold bg-gold/10 px-2 py-1 rounded-full whitespace-nowrap">${sub}/${active.length} 작성</span></div></summary><ul class="space-y-3 px-4 pb-4">${memberList().map(m=>{
             const sentence=(sel.chapters[c]?.[m.id]||"").trim(), isOwn=m.id===currentMemberId, dropped=isDropout(sel,m.id);
             let disp;
             if (!sentence) disp=dropped?`<p class="text-sm text-deep/35 italic">이번 책은 쉬어가는 중이에요~ (다음 책에서 만나요 👋)</p>`:`<span class="text-deep/35">아직 기록 없음</span>`;
@@ -1580,24 +1587,25 @@
             else if (!blind) disp=`<p class="text-sm text-deep/90 leading-relaxed">${escapeHtml(sentence)}</p>`;
             else disp=`<p class="text-sm text-deep/35 italic">입력 완료~ (모두의 입력 대기 중...♡)</p>`;
             return `<li class="rounded-xl border border-white/10 bg-white/90 px-4 py-3 shadow-sm" data-chapter="${c}" data-member="${m.id}"><p class="text-[11px] font-bold text-gold mb-1">${escapeHtml(m.display_name)}${dropped?`<span class="ml-1.5 rounded-full bg-deep/10 px-1.5 py-0.5 text-[10px] font-medium text-deep/50">☕ 쉬어가는 중</span>`:""}</p><div class="mt-1">${disp}<div class="sentence-edit hidden mt-2"><textarea class="input-field text-sm" rows="2" id="edit-${c}-${m.id}">${escapeHtml(sentence)}</textarea><div class="mt-2 flex gap-2"><button class="btn-primary !px-3 !py-1.5 !text-xs font-medium" onclick="saveSentence(${c},'${m.id}')">저장</button><button class="btn-ghost !px-3 !py-1.5 !text-xs font-medium" onclick="cancelEdit(${c},'${m.id}')">취소</button></div></div></div></li>`;
-          }).join("")}</ul></section>`;
+          }).join("")}</ul></details>`;
         }).join("");
-        return `<main class="reading-tab-container mx-auto max-w-content pb-28">
-          ${renderFinalNudgeCard()}
-          ${renderAdventCard()}
-          ${renderPeekCard()}
-          <section class="paper-panel rounded-2xl border border-white/10 p-5 shadow-lg mb-6 bg-gradient-to-br from-white to-gray-50">
-            <h3 class="font-serif text-xl font-bold text-deep mb-4">📖 오늘의 읽기</h3>
-            <div class="mb-4"><div class="flex gap-3"><input type="text" id="daily-reading-input" class="input-field flex-1 text-sm" placeholder="오늘의 독서 생각을 나눠보세요..." maxlength="${DAILY_MAX_LEN}"><button id="daily-reading-post" class="btn-primary px-4 py-2.5 text-sm font-medium">게시</button></div><p class="mt-2 flex items-center justify-between text-xs text-deep/50"><span>${currentMemberName}님으로 게시됩니다</span><span id="daily-reading-count">0/${DAILY_MAX_LEN}</span></p></div>
-            <div class="daily-reading-scroll space-y-3" id="daily-reading-comments"></div>
-          </section>
-          <div class="book-info-section"><section class="paper-panel rounded-2xl border border-white/10 p-5 shadow-lg bg-gradient-to-br from-white to-gray-50">
+        return `<main class="mx-auto max-w-content px-4 py-5 pb-28">
+          ${tabHead(sel.is_book_of_the_month?"이달의 책":"미리 읽는 중", `챕터 ${prog.done}/${prog.total} 완료 · 내 문장 ${submitted.length}/${sel.totalChapters}`)}
+<div class="mb-6"><section class="paper-panel rounded-2xl border border-white/10 p-5 shadow-lg bg-gradient-to-br from-white to-gray-50">
             <div class="mb-3 flex items-center gap-2"><label for="reading-book-pick" class="text-[11px] font-semibold text-deep/45 whitespace-nowrap">읽는 중</label><select id="reading-book-pick" class="input-field !py-1.5 !text-sm">${cache.books.map(b=>`<option value="${b.id}" ${b.id===sel.id?"selected":""}>${escapeHtml(b.title)}${b.is_book_of_the_month?" · 이달의 책":""}</option>`).join("")}</select></div>
-            <div class="flex items-center justify-between gap-4"><div><p class="text-[11px] uppercase tracking-[0.2em] text-gold font-bold">${sel.is_book_of_the_month?"이달의 책":"📖 미리 읽는 중"}</p><h2 class="font-serif text-2xl font-bold text-deep mt-1">${escapeHtml(sel.title)}</h2><p class="mt-2"><span class="guide-badge">⭐ 길잡이: ${escapeHtml(memberNameById(sel.guideId))}</span></p>${isDropout(sel,currentMemberId)?`<p class="mt-2 text-xs text-deep/50">이번 책은 쉬어가는 중이에요 ☕ 마음이 바뀌면 언제든 한 문장 남겨주세요~</p>`:""}</div><span class="text-sm font-bold text-gold bg-gold/10 px-3 py-1.5 rounded-full">${prog.done}/${prog.total} 완료</span></div>
+            <div class="flex items-center justify-between gap-4"><div><h2 class="text-2xl font-extrabold tracking-tight text-deep mt-1">${escapeHtml(sel.title)}</h2><p class="mt-2"><span class="guide-badge">⭐ 길잡이: ${escapeHtml(memberNameById(sel.guideId))}</span></p>${isDropout(sel,currentMemberId)?`<p class="mt-2 text-xs text-deep/50">이번 책은 쉬어가는 중이에요 ☕ 마음이 바뀌면 언제든 한 문장 남겨주세요~</p>`:""}</div><span class="text-sm font-bold text-gold bg-gold/10 px-3 py-1.5 rounded-full">${prog.done}/${prog.total} 완료</span></div>
             <div class="mt-4 h-3 overflow-hidden rounded-full bg-gray-200"><div class="h-full rounded-full bg-gradient-to-r from-gold to-accent transition-all duration-500" style="width:${prog.pct}%"></div></div>
             ${renderProgressCard(sel)}
             <form id="form-reading-input" class="mt-5 grid gap-3"><select class="input-field" name="chapter">${chapterOpts}</select><textarea class="input-field" rows="3" name="sentence" placeholder="기억에 남는 문장을 입력하세요" required></textarea><button class="btn-primary font-medium">문장 기록</button></form>
           </section></div>
+          ${renderFinalNudgeCard()}
+          ${renderAdventCard()}
+          ${renderPeekCard()}
+          <section class="paper-panel rounded-2xl border border-white/10 p-5 shadow-lg mb-6 bg-gradient-to-br from-white to-gray-50">
+            <h3 class="text-lg font-extrabold text-deep mb-4">📖 오늘의 읽기</h3>
+            <div class="mb-4"><div class="flex gap-3"><input type="text" id="daily-reading-input" class="input-field flex-1 text-sm" placeholder="오늘의 독서 생각을 나눠보세요..." maxlength="${DAILY_MAX_LEN}"><button id="daily-reading-post" class="btn-primary px-4 py-2.5 text-sm font-medium">게시</button></div><p class="mt-2 flex items-center justify-between text-xs text-deep/50"><span>${currentMemberName}님으로 게시됩니다</span><span id="daily-reading-count">0/${DAILY_MAX_LEN}</span></p></div>
+            <div class="daily-reading-scroll space-y-3" id="daily-reading-comments"></div>
+          </section>
           <div class="schedule-section"><div class="schedule-display"><div class="schedule-title"><span class="font-bold">📅 챕터별 목표 일정</span>${isAdmin||isGuideFor(sel)?`<button class="btn-ghost !px-3 !py-1.5 !text-xs font-medium" onclick="event.stopPropagation();window.openModal('schedule-settings',{bookId:'${sel.id}'})">일정 설정</button>`:''}</div>${renderScheduleList(sel)}</div></div>
           <section>${rows}</section>
         </main>`;
@@ -2292,6 +2300,7 @@
           if(e.target?.id==="reading-book-pick"){currentBookId=e.target.value;userPickedBook=true;renderApp();}
         });
 
+        document.addEventListener("toggle", e => { const k = e.target?.dataset?.chKey; if (k) chOpen[k] = e.target.open; }, true);
         let fitT=null; window.addEventListener("resize",()=>{ clearTimeout(fitT); fitT=setTimeout(fitHallQuotes,150); });
         document.addEventListener("visibilitychange",()=>{ if (document.visibilityState==="visible") scheduleDailyRefresh(); });
         document.addEventListener("submit",async(e)=>{
