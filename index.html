@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>보다 · 2026 Book Club</title>
+    <title>보다 · Book Club</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
     <!-- 클럽 이름 '보다' 로고 글꼴(개구 Bold, 2026-10-28 글꼴 시안 10종 중 선택). text= 로 두 글자만 받아 ~5KB -->
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&text=%EB%B3%B4%EB%8B%A4&display=swap" />
@@ -340,7 +340,7 @@
       }
       function showAccessDenied() {
         const root = document.getElementById("app-root");
-        if (root) root.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;min-height:100vh;background:linear-gradient(135deg,#f7f1e5 0%,#e8dcc4 100%);font-family:'Georgia',serif;"><div style="background:white;padding:3rem;border-radius:1rem;box-shadow:0 10px 30px rgba(0,0,0,0.1);text-align:center;max-width:400px;"><h1 style="color:#0c1f18;margin-bottom:1rem;font-size:2rem;">📚 보다</h1><p style="color:#666;margin-bottom:2rem;line-height:1.6;"><i>more than books</i> · 2026 Book Club<br>Access by invitation only</p><div style="background:#f8f9fa;padding:1.5rem;border-radius:0.5rem;margin-bottom:1.5rem;border-left:4px solid #c4a35a;"><p style="color:#333;font-size:0.9rem;margin:0;">Please check your invitation email for your personal access link</p></div><p style="color:#999;font-size:0.8rem;">Questions? Contact your book club administrator</p></div></div>`;
+        if (root) root.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;min-height:100vh;background:linear-gradient(135deg,#f7f1e5 0%,#e8dcc4 100%);font-family:'Georgia',serif;"><div style="background:white;padding:3rem;border-radius:1rem;box-shadow:0 10px 30px rgba(0,0,0,0.1);text-align:center;max-width:400px;"><h1 style="color:#0c1f18;margin-bottom:1rem;font-size:2rem;">📚 보다</h1><p style="color:#666;margin-bottom:2rem;line-height:1.6;"><i>more than books</i> · Book Club<br>Access by invitation only</p><div style="background:#f8f9fa;padding:1.5rem;border-radius:0.5rem;margin-bottom:1.5rem;border-left:4px solid #c4a35a;"><p style="color:#333;font-size:0.9rem;margin:0;">Please check your invitation email for your personal access link</p></div><p style="color:#999;font-size:0.8rem;">Questions? Contact your book club administrator</p></div></div>`;
       }
       function setMemberSession(m) {
         currentMemberId = m.id; currentMemberName = m.display_name;
@@ -520,8 +520,20 @@
       const TL_SOLID = ['#8e7cf0','#2eb89c','#ec6c9c','#5b93ee','#e8aa2e','#a978ea','#27aaa5','#ef8462'];
       // 2026 독서 흐름 — 책마다 가장 이른 기록일(_start·목표일·완료일)을 시작으로, 다음 책 시작 전날까지 잇는다(12-04)
       // 사이트를 만들기 전에 읽은 책(1·2번째)은 연초부터 순서대로 읽었다(미라님 12-04). 날짜 기록이 없어 그 구간을 책 순서대로 똑같이 나누고 approx 로 표시한다
-      function bookTimeline() {
-        const rows = cache.books.map(b => {
+      // 연도 전환(12-05) — 책의 해 = 다 읽은 해(final_at). 아직 안 끝난 책·빈 자리는 올해 책이라
+      // 해가 바뀌면 저절로 새해로 넘어간다(DB 칸 추가 없음). 모임은 모임 날짜의 해
+      let viewYear = dayjs().year();
+      function bookYear(b) { return b.finalAt ? dayjs(b.finalAt).year() : dayjs().year(); }
+      function eventYear(e) { return e.meeting_date ? dayjs(e.meeting_date).year() : dayjs().year(); }
+      function clubYears() { return [...new Set([dayjs().year(), viewYear, ...cache.books.map(bookYear), ...(meetingEventsCache||[]).map(eventYear)])].sort((a,b)=>a-b); }
+      function yearNav() {
+        const ys = clubYears(); if (ys.length < 2) return "";
+        const i = ys.indexOf(viewYear), prev = ys[i-1], next = ys[i+1];
+        const btn = (y, label) => y ? `<button type="button" data-view-year="${y}" class="px-2.5 py-1 text-white" aria-label="${y}년 보기">${label}</button>` : `<span class="px-2.5 py-1 text-white/30">${label}</span>`;
+        return `<div class="flex shrink-0 items-center rounded-full bg-white/20 text-sm font-bold backdrop-blur" aria-label="연도 선택">${btn(prev,"‹")}<span class="px-0.5 text-white">${viewYear}</span>${btn(next,"›")}</div>`;
+      }
+      function bookTimeline(year = viewYear) {
+        const rows = cache.books.filter(b => bookYear(b) === year).map(b => {
           const s = b.schedules || {};
           const tg = Object.keys(s).filter(k => !k.startsWith('_') && s[k]).map(k => s[k]);
           const dn = Object.values(b.completedAt || {}).filter(Boolean);
@@ -545,12 +557,14 @@
           tint: TL_TINT[i % TL_TINT.length], solid: TL_SOLID[i % TL_SOLID.length] })) };
       }
       function flowInfo() {
-        const { rows } = bookTimeline(), today = dayjs().format('YYYY-MM-DD');
-        const ea = rows.filter(x => x.approx), earlyLabel = ea.length ? `${dayjs(ea[0].start).month()+1}~${dayjs(ea[ea.length-1].end).month()+1}월` : "";
-        const map = {};
-        rows.forEach((x,i) => { const fut = x.start > today, now = !fut && today <= x.end && chapterProgress(x.book).pct < 100, n = dayjs(x.end).diff(dayjs(x.start),'day') + 1;
-          map[x.book.id] = { order: i, solid: x.solid, fut, now,
-            text: x.approx ? `${earlyLabel} 중 · 기록 전` : `${dayjs(x.start).format('M/D')} – ${dayjs(x.end).format('M/D')} · ${n}일` }; });
+        const today = dayjs().format('YYYY-MM-DD'), map = {};
+        clubYears().forEach(y => {
+          const { rows } = bookTimeline(y);
+          const ea = rows.filter(x => x.approx), earlyLabel = ea.length ? `${dayjs(ea[0].start).month()+1}~${dayjs(ea[ea.length-1].end).month()+1}월` : "";
+          rows.forEach((x,i) => { const fut = x.start > today, now = !fut && today <= x.end && chapterProgress(x.book).pct < 100, n = dayjs(x.end).diff(dayjs(x.start),'day') + 1;
+            map[x.book.id] = { order: i, solid: x.solid, fut, now,
+              text: x.approx ? `${earlyLabel} 중 · 기록 전` : `${dayjs(x.start).format('M/D')} – ${dayjs(x.end).format('M/D')} · ${n}일` }; });
+        });
         return map;
       }
       // 탭 제목 — 세 탭(북쉘프·올해의 문장·모임 기록)이 같은 모양을 쓴다. sub·right 는 호출부가 만든 안전한 HTML
@@ -559,15 +573,15 @@
       }
       function renderReadingFlow() {
         const { rows, undated } = bookTimeline(); if (!rows.length && !undated.length) return "";
-        const today = dayjs().format('YYYY-MM-DD'), y0 = dayjs().startOf('year'), yDays = dayjs().endOf('year').diff(y0,'day') + 1;
+        const today = dayjs().format('YYYY-MM-DD'), y0 = dayjs(`${viewYear}-01-01`), yDays = y0.endOf('year').diff(y0,'day') + 1;
         const pct = d => Math.max(0, Math.min(100, dayjs(d).diff(y0,'day') / yDays * 100));
         const firstPct = rows.length ? pct(rows[0].start) : 100;
         const pre = undated.length && firstPct > 0 ? `<div class="absolute inset-y-0 left-0" style="width:${firstPct}%;background:repeating-linear-gradient(135deg,rgba(26,26,46,0.07) 0 4px,transparent 4px 8px)" title="사이트 이전 — 기간 기록 없음"></div>` : "";
         const segs = rows.map(x => { const l = pct(x.start), w = Math.max(0.8, pct(dayjs(x.end).add(1,'day').format('YYYY-MM-DD')) - l), fut = x.start > today;
           return `<button type="button" data-flow-jump="${x.book.id}" class="absolute inset-y-0 border-r border-white" style="left:${l}%;width:${w}%;background:${x.approx?`repeating-linear-gradient(135deg,rgba(255,255,255,.28) 0 4px,transparent 4px 8px),${x.solid}`:x.solid};${fut?'opacity:.4;':''}" title="${escapeHtml(x.book.title)}${x.approx?' (날짜 기록 전)':''}" aria-label="${escapeHtml(x.book.title)}"></button>`; }).join("");
-        const nowMark = `<div class="pointer-events-none absolute -inset-y-1 w-0.5 rounded bg-deep" style="left:${pct(today)}%"></div>`;
+        const nowMark = dayjs().year() === viewYear ? `<div class="pointer-events-none absolute -inset-y-1 w-0.5 rounded bg-deep" style="left:${pct(today)}%"></div>` : "";
         const months = `<div class="mt-1 grid grid-cols-12 text-center text-[9px] text-deep/40">${Array.from({length:12},(_,i)=>`<span>${i+1}</span>`).join("")}</div>`;
-        return `<section class="mb-5 rounded-2xl bg-white/95 p-4 shadow-lg"><h3 class="text-base font-bold text-deep">${dayjs().format('YYYY')} 독서 흐름</h3><p class="mt-0.5 text-xs text-deep/55">막대를 누르면 그 책으로 이동해요</p><div class="relative mt-3 h-6 overflow-hidden rounded-full bg-deep/5">${pre}${segs}</div><div class="relative">${nowMark.replace('-inset-y-1','-top-7 h-7')}</div>${months}</section>`;
+        return `<section class="mb-5 rounded-2xl bg-white/95 p-4 shadow-lg"><h3 class="text-base font-bold text-deep">${viewYear} 독서 흐름</h3><p class="mt-0.5 text-xs text-deep/55">막대를 누르면 그 책으로 이동해요</p><div class="relative mt-3 h-6 overflow-hidden rounded-full bg-deep/5">${pre}${segs}</div><div class="relative">${nowMark.replace('-inset-y-1','-top-7 h-7')}</div>${months}</section>`;
       }
       function computeScheduleGroups(book) {
         const raw = book.schedules || {};
@@ -1276,7 +1290,7 @@
 
       // ── 렌더 ──
       function renderHeader() {
-        return `<header class="sticky top-0 z-20 border-b border-white/10 bg-white/80 backdrop-blur-lg shadow-sm"><div class="mx-auto flex max-w-content items-center justify-between px-4 py-4"><div data-logo><p class="leading-none text-gold"><span class="boda-logo">보다</span><span class="ml-3 text-[10px] font-medium italic text-gold/70">more than books</span></p><h1 class="font-serif text-xl font-bold text-deep">2026 Book Club</h1></div><div class="flex items-center gap-3"><span class="rounded-full bg-gradient-to-r from-gold to-accent px-3 py-1.5 text-[11px] font-semibold text-white shadow-md">${escapeHtml(currentMemberName)}</span><button id="btn-logout" class="btn-ghost !px-4 !py-2 !text-xs font-medium">로그아웃</button></div></div></header>`;
+        return `<header class="sticky top-0 z-20 border-b border-white/10 bg-white/80 backdrop-blur-lg shadow-sm"><div class="mx-auto flex max-w-content items-center justify-between px-4 py-4"><div data-logo><p class="leading-none text-gold"><span class="boda-logo">보다</span><span class="ml-3 text-[10px] font-medium italic text-gold/70">more than books</span></p><h1 class="font-serif text-xl font-bold text-deep">${dayjs().year()} Book Club</h1></div><div class="flex items-center gap-3"><span class="rounded-full bg-gradient-to-r from-gold to-accent px-3 py-1.5 text-[11px] font-semibold text-white shadow-md">${escapeHtml(currentMemberName)}</span><button id="btn-logout" class="btn-ghost !px-4 !py-2 !text-xs font-medium">로그아웃</button></div></div></header>`;
       }
 
       // ── 12월 문장 달력(미라님 아이디어, 11-25) ──
@@ -1494,10 +1508,14 @@
       }
       // 확정할 자리: 같은 제목으로 이미 등록된 자리(확정을 미뤘다가 다시 확정하는 경우, 11-22 미라님)가 있으면
       // 그 자리와 입력해 둔 일정을 그대로 쓴다. 없으면 빈 자리.
+      function newBookSlot() {
+        const n = Math.max(0, ...cache.books.map(b => bookIdSortIndex(b.id)).filter(x => x < 1e9)) + 1;
+        return normalizeBook({ id:`b${n}`, title:`b${n}`, total_chapters:4, milestones:{}, schedules:{} }, n-1);
+      }
       function candidateSlot(c) {
         const blank = b => Object.values(b.chapters||{}).every(rec => Object.values(rec||{}).every(t => !(t||"").trim()));
         const reuse = c && cache.books.find(b => !b.is_book_of_the_month && !b.finalAt && b.title===c.title && blank(b));
-        return { slot: reuse || emptyBookSlot(), reuse: !!reuse };
+        return { slot: reuse || emptyBookSlot() || newBookSlot(), reuse: !!reuse };
       }
       // 책 상세는 교보문고 '검색 결과'로 보낸다(미라님 11-18 A안). 상세 페이지 직행은 ISBN 이 필요하고,
       // 제목으로 자동 조회하면 번역본이 여럿인 책에서 엉뚱한 판본이 걸린다 → 판본은 회원이 검색 결과에서 고른다.
@@ -1792,15 +1810,15 @@
       function renderMeetingTab() {
         if (meetingLoading) return `<main class="mx-auto max-w-content px-4 py-6 pb-28 text-center text-deep/45 text-sm">불러오는 중...</main>`;
         meetFi = flowInfo();
-        const evs=meetingEventsCache, total=evs.length;
+        const evs=meetingEventsCache.filter(e=>eventYear(e)===viewYear), total=evs.length;
         const nPhotos=evs.reduce((n,e)=>n+(meetingPostsCache[e.id]||[]).reduce((m,p)=>m+(Array.isArray(p.photo_urls)?p.photo_urls.length:0),0),0);
         const cardsHtml=total?evs.map((e,i)=>renderMeetingEventCard(e,total-i)).join(""):`<div class="meeting-empty-state"><p class="text-4xl mb-3">📸</p><p class="font-serif text-lg text-deep mb-1">첫 모임 기록을 남겨보세요</p><p class="text-sm text-deep/55">책을 다 읽고 모인 날의 기억을 함께 쌓아갑니다</p></div>`;
-        return `<main class="mx-auto max-w-content px-4 py-5 pb-28">${tabHead("모임 기록",total?`${dayjs().year()}년, ${total}번 모였어요${nPhotos?` · 사진 ${nPhotos}장`:""}`:"",`<button class="btn-primary shrink-0 !text-sm" id="btn-new-meeting-event">+ 새 모임</button>`)}<div class="meeting-events-feed !gap-4">${cardsHtml}</div></main>`;
+        return `<main class="mx-auto max-w-content px-4 py-5 pb-28">${tabHead("모임 기록",total?`${viewYear}년, ${total}번 모였어요${nPhotos?` · 사진 ${nPhotos}장`:""}`:`${viewYear}년 모임은 아직 없어요`,`<div class="flex shrink-0 items-center gap-2">${yearNav()}<button class="btn-primary shrink-0 !text-sm" id="btn-new-meeting-event">+ 새 모임</button></div>`)}<div class="meeting-events-feed !gap-4">${cardsHtml}</div></main>`;
       }
-      function shelfCard(b) {
+      function shelfCard(b, i = 0) {
         const f = shelfFi[b.id], prog = chapterProgress(b), done = prog.pct >= 100;
         if (!b.coverUrl && !f && !prog.done) // 아직 정하지 않은 자리
-          return `<div class="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-white/25 px-3 py-5 text-center"><span class="text-xl opacity-60">📚</span><span class="mt-1.5 text-xs font-semibold text-white/70">${escapeHtml(b.title)}</span><span class="mt-0.5 text-[10px] text-white/45">다음 책 자리</span></div>`;
+          return `<div class="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-white/25 px-3 py-5 text-center"><span class="text-xl opacity-60">📚</span><span class="mt-1.5 text-xs font-semibold text-white/70">${escapeHtml(/번째 책$/.test(b.title)||b.title===b.id?`${i+1}번째 책`:b.title)}</span><span class="mt-0.5 text-[10px] text-white/45">다음 책 자리</span></div>`;
         const badge = f?.now ? `<span class="rounded-full bg-deep/85 px-2 py-0.5 text-[10px] font-bold text-white">읽는 중 ${prog.pct}%</span>`
           : f?.fut ? `<span class="rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-deep/70">예정</span>`
           : done ? `<span class="rounded-full bg-sage px-2 py-0.5 text-[10px] font-bold text-white">✓ 완독</span>` : "";
@@ -1815,20 +1833,20 @@
       let shelfFi = {};
       function renderBookshelfTab() {
         const fi = shelfFi = flowInfo(), ord = b => fi[b.id] ? fi[b.id].order : 1e3 + cache.books.indexOf(b);
-        const shelfBooks = [...cache.books].sort((a,b) => ord(a) - ord(b));
+        const shelfBooks = cache.books.filter(b => bookYear(b) === viewYear).sort((a,b) => ord(a) - ord(b));
         const isSlot = b => !b.coverUrl && !fi[b.id] && !chapterProgress(b).done;
         const nDone = shelfBooks.filter(b => chapterProgress(b).pct >= 100).length, nSlot = shelfBooks.filter(isSlot).length;
         const nowB = shelfBooks.find(b => fi[b.id]?.now);
         const sub = [`완독 ${nDone}권`, nowB ? `읽는 중 《${escapeHtml(nowB.title)}》` : "", nSlot ? `남은 자리 ${nSlot}` : ""].filter(Boolean).join(" · ");
-        return `<main class="mx-auto max-w-content px-4 py-5 pb-28">${tabHead(`${dayjs().year()} 북쉘프`, sub)}${renderReadingFlow()}<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">${shelfBooks.map(shelfCard).join("")}</div></main>`;
+        return `<main class="mx-auto max-w-content px-4 py-5 pb-28">${tabHead(`${viewYear} 북쉘프`, sub, yearNav())}${renderReadingFlow()}<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">${shelfBooks.map(shelfCard).join("")}</div></main>`;
       }
       // 올해의 문장 — 문장이 주인공(12-04). 읽은 순서대로, 작은 표지·제목 머리줄 + 큰 문장 + 고른 사람·챕터·길잡이
       function renderHallTab() {
         const gn=id=>memberList().find(m=>m.id===id)?.display_name||"알 수 없음";
         const fi=flowInfo(), ord=b=>fi[b.id]?fi[b.id].order:1e3+cache.books.indexOf(b);
-        const hallBooks=cache.books.filter(b=>b.final_sentence_text).sort((a,b)=>ord(a)-ord(b));
-        const picking=cache.books.filter(finalPending);
-        let html=`<main class="mx-auto max-w-content px-4 py-5 pb-28">${tabHead("올해의 문장",hallBooks.length?`${dayjs().format('YYYY')}년, 함께 고른 ${hallBooks.length}개의 문장`:"책을 다 읽으면 길잡이가 한 문장을 골라요")}`;
+        const hallBooks=cache.books.filter(b=>b.final_sentence_text&&bookYear(b)===viewYear).sort((a,b)=>ord(a)-ord(b));
+        const picking=cache.books.filter(b=>finalPending(b)&&bookYear(b)===viewYear);
+        let html=`<main class="mx-auto max-w-content px-4 py-5 pb-28">${tabHead(viewYear===dayjs().year()?"올해의 문장":`${viewYear}년의 문장`,hallBooks.length?`${viewYear}년, 함께 고른 ${hallBooks.length}개의 문장`:"책을 다 읽으면 길잡이가 한 문장을 골라요",yearNav())}`;
         picking.forEach(b=>{ html+=`<div class="mb-4 rounded-2xl border border-dashed border-gold/50 bg-white/60 px-4 py-3 text-sm text-deep/70">🦋 《${escapeHtml(b.title)}》 — 길잡이 <b>${escapeHtml(memberNameById(b.guideId))}</b>님이 고르는 중</div>`; });
         if (!hallBooks.length) return html+`</main>`;
         hallBooks.forEach((book,i)=>{
@@ -1849,7 +1867,7 @@
       }
       function renderBottomTabs() {
         const tab=(id,label)=>`<button type="button" class="flex-1 py-4 text-center text-[12px] font-semibold transition-all duration-200 ${currentTab===id?"text-gold":"text-deep/50 hover:text-deep/80"}" data-tab="${id}">${label}</button>`;
-        const tabs=[tab("reading","이달의 책"),tab("shelf","2026 북쉘프"),tab("hall","올해의 문장"),tab("meeting","모임 기록")];
+        const tabs=[tab("reading","이달의 책"),tab("shelf","북쉘프"),tab("hall","올해의 문장"),tab("meeting","모임 기록")];
         if (currentMemberId==='chloe') tabs.push(tab("settings","설정"));
         return `<nav class="fixed bottom-0 left-0 right-0 z-30 border-t border-white/10 bg-white/90 backdrop-blur-lg shadow-lg"><div class="mx-auto flex max-w-content">${tabs.join('')}</div></nav>`;
       }
@@ -2162,6 +2180,8 @@
           if(t.closest&&t.closest('.duna-face')){dunaTap();return;}
           const logoEl=t.closest&&t.closest('[data-logo]');
           if(logoEl){logoTap(logoEl);return;}
+          const vyBtn=t.closest&&t.closest("[data-view-year]");
+          if(vyBtn){ viewYear=+vyBtn.dataset.viewYear; renderApp(); window.scrollTo(0,0); return; }
           if(t.closest&&t.closest("[data-news-ack]")){ newsMarkSeen(buildNews().map(x=>x.key)); renderApp(); return; }
           const newsGo=t.closest&&t.closest("[data-news-go]");
           if(newsGo){ const x=newsShown[+newsGo.dataset.newsGo]; if(!x) return; newsMarkSeen([x.key]);
