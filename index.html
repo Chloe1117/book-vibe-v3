@@ -562,6 +562,32 @@
         });
         return groups;
       }
+      function renderScheduleList(book) {
+        const groups = computeScheduleGroups(book), valid = groups.filter(g => !g.unset);
+        const unset = groups.filter(g => g.unset).flatMap(g => g.chapters);
+        if (!valid.length) return `<p class="text-sm text-deep/50">아직 정한 일정이 없어요.</p>`;
+        const today = dayjs().format('YYYY-MM-DD'), done = book.completedAt || {};
+        const rows = valid.map(g => {
+          const chs = g.chapters, label = chs.length > 1 ? `Chapter ${chs[0]}–${chs[chs.length-1]}` : `Chapter ${chs[0]}`;
+          const doneAt = done[chs[chs.length-1]], doneN = chs.filter(c => done[c]).length;
+          const dEnd = dayjs(g.end).diff(dayjs(today), 'day');
+          let st, right;
+          if (doneAt) { const gap = dayjs(doneAt).diff(dayjs(g.end),'day');
+            st = 'done'; right = `<span class="font-semibold text-sage">✓ ${dayjs(doneAt).format('M/D')}</span><span class="ml-1 text-deep/40">${gap>0?`+${gap}일`:gap<0?`${gap}일`:'정시'}</span>`; }
+          else if (dEnd < 0) { st = 'late'; right = `<span class="font-semibold text-red-500">${-dEnd}일 지남</span>`; }
+          else if (today >= g.start) { st = 'now'; right = `<span class="font-bold text-accent">${dEnd===0?'오늘까지':`D-${dEnd}`}</span>`; }
+          else { st = 'next'; right = `<span class="text-deep/45">D-${dEnd}</span>`; }
+          const icon = { done:'<span class="flex h-5 w-5 items-center justify-center rounded-full bg-sage text-[11px] font-bold text-white">✓</span>',
+            now:'<span class="h-5 w-5 rounded-full border-[5px] border-accent bg-white"></span>',
+            late:'<span class="flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-[11px] font-bold text-white">!</span>',
+            next:'<span class="h-5 w-5 rounded-full border-2 border-deep/20 bg-white"></span>' }[st];
+          const part = !doneAt && doneN ? `<span class="ml-1.5 text-[11px] text-deep/45">${doneN}/${chs.length}장 끝</span>` : '';
+          const box = st==='now' ? 'bg-accent/10 ring-1 ring-accent/30' : st==='late' ? 'bg-red-50' : '';
+          return `<li class="flex items-center gap-3 rounded-xl px-3 py-2.5 ${box}">${icon}<span class="min-w-0 flex-1"><span class="block text-sm font-semibold text-deep ${st==='done'?'text-deep/60':''}">${label}${part}</span><span class="block text-[11px] text-deep/50">목표 ${dayjs(g.end).format('M/D')}</span></span><span class="shrink-0 text-right text-xs">${right}</span></li>`;
+        }).join('');
+        const nDone = valid.filter(g => done[g.chapters[g.chapters.length-1]]).length;
+        return `<p class="-mt-2 mb-2 text-xs text-deep/50">${nDone}/${valid.length} 구간 완료</p><ul class="grid gap-1">${rows}</ul>${unset.length?`<p class="mt-2 text-xs text-deep/40">일정 미정: ${unset.map(c=>`Chapter ${c}`).join(', ')}</p>`:''}`;
+      }
       function renderScheduleCalendarView(book) {
         const groups = computeScheduleGroups(book);
         const validGroups = groups.filter(g=>!g.unset);
@@ -1554,7 +1580,7 @@
             ${renderProgressCard(sel)}
             <form id="form-reading-input" class="mt-5 grid gap-3"><select class="input-field" name="chapter">${chapterOpts}</select><textarea class="input-field" rows="3" name="sentence" placeholder="기억에 남는 문장을 입력하세요" required></textarea><button class="btn-primary font-medium">문장 기록</button></form>
           </section></div>
-          <div class="schedule-section"><div class="schedule-display"><div class="schedule-title"><span class="font-bold">📅 챕터별 목표 일정</span>${isAdmin||isGuideFor(sel)?`<button class="btn-ghost !px-3 !py-1.5 !text-xs font-medium" onclick="event.stopPropagation();window.openModal('schedule-settings',{bookId:'${sel.id}'})">일정 설정</button>`:''}</div>${renderScheduleCalendarView(sel)}</div></div>
+          <div class="schedule-section"><div class="schedule-display"><div class="schedule-title"><span class="font-bold">📅 챕터별 목표 일정</span>${isAdmin||isGuideFor(sel)?`<button class="btn-ghost !px-3 !py-1.5 !text-xs font-medium" onclick="event.stopPropagation();window.openModal('schedule-settings',{bookId:'${sel.id}'})">일정 설정</button>`:''}</div>${renderScheduleList(sel)}</div></div>
           <section>${rows}</section>
         </main>`;
       }
