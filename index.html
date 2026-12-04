@@ -1081,6 +1081,14 @@
       }
 
       // ── 모달 ──
+      const memberFilterByBook = {};
+      function applyMemberFilter(scope) {
+        const root = scope?.querySelector?.("[data-mf-root]") || scope; if (!root?.dataset?.mfRoot) return;
+        const mid = memberFilterByBook[root.dataset.mfRoot] || "";
+        root.querySelectorAll("[data-mf]").forEach(b => { const on = b.dataset.mf === mid;
+          b.setAttribute("aria-pressed", String(on)); b.classList.toggle("bg-deep", on); b.classList.toggle("text-white", on); b.classList.toggle("border-deep", on); b.classList.toggle("bg-white", !on); b.classList.toggle("text-deep/70", !on); });
+        root.querySelectorAll("li[data-mf-member]").forEach(li => li.classList.toggle("hidden", !!mid && li.dataset.mfMember !== mid));
+      }
       function openModal(type, meta={}, error="") {
         uiModal = { type, meta, error };
         const overlay=document.getElementById("modal-overlay"), content=document.getElementById("modal-content");
@@ -1119,14 +1127,19 @@
                 // 블라인드 중 + 타인
                 displayContent = `<p class="text-sm text-deep/35 italic">입력 완료~ (모두의 입력 대기 중...♡)</p>`;
               }
-              return `<li class="rounded-md border border-deep/10 px-2 py-2"><span class="text-[11px] font-semibold text-deep/55">${escapeHtml(m.display_name)}</span>${dropped?`<span class="ml-1.5 rounded-full bg-deep/10 px-1.5 py-0.5 text-[10px] font-medium text-deep/50">☕ 쉬어가는 중</span>`:""}<div class="mt-1">${displayContent}</div></li>`;
+              return `<li class="rounded-md border border-deep/10 px-2 py-2" data-mf-member="${m.id}"><span class="text-[11px] font-semibold text-deep/55">${escapeHtml(m.display_name)}</span>${dropped?`<span class="ml-1.5 rounded-full bg-deep/10 px-1.5 py-0.5 text-[10px] font-medium text-deep/50">☕ 쉬어가는 중</span>`:""}<div class="mt-1">${displayContent}</div></li>`;
             }).join("");
             const dAt = book.completedAt?.[c];
             const dTxt = dAt ? `<span class="ml-2 text-[11px] font-medium text-sage">✓ ${dayjs(dAt).format('M/D')} 완료</span>`
                              : (isChapterComplete(book,c) ? `<span class="ml-2 text-[11px] text-deep/35">완료 · 날짜 미기록</span>` : "");
             return `<section class="mt-3 rounded-lg border border-deep/10 bg-white/70 p-3"><h4 class="font-semibold text-sm text-deep">Chapter ${c}${dTxt}</h4><ul class="mt-2 space-y-2">${memberItems}</ul></section>`;
           }).join("");
-          content.innerHTML=`<div class="paper-panel max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-deep/12 p-5 shadow-2xl"><div class="mb-3 flex items-start justify-between gap-3"><div><h3 class="font-serif text-xl text-deep">${escapeHtml(book.title)}</h3><p class="text-sm text-deep/55">${escapeHtml(book.author||"저자 미입력")}</p><p class="mt-1"><span class="guide-badge">🚩 이번 책의 길잡이: ${escapeHtml(memberNameById(book.guideId))}</span></p></div><button class="btn-ghost !py-1.5 !text-xs" data-close-modal="1">닫기</button></div><p class="text-xs text-deep/60">${canSelect?"최종 선택은 모두가 입력한 챕터에서만 가능합니다.":"길잡이만 최종 문장을 선택할 수 있습니다."}</p>${canSelect&&finalPending(book)?`<p class="mt-2 rounded-lg bg-gold/10 px-3 py-2 text-sm font-medium text-deep">🦋 완독했어요! 마음에 드는 구절의 「최종 선택」을 누르면 그 안에서 한 문장을 고를 수 있어요.</p>`:""}${rows}</div>`;
+          // 멤버별 한 문장 필터(12-04) — 한 사람의 문장만 챕터 순서로 모아 본다. 블라인드 규칙은 그대로(가린 문장은 가린 채)
+          const mfCnt=id=>Array.from({length:book.totalChapters},(_,i)=>i+1).filter(c=>(book.chapters[c]?.[id]||"").trim()).length;
+          const mfChip=(id,label,n)=>`<button type="button" data-mf="${id}" aria-pressed="false" class="shrink-0 rounded-full border border-deep/15 bg-white px-3 py-1 text-xs font-medium text-deep/70">${escapeHtml(label)}${n==null?"":` <span class="opacity-50">${n}</span>`}</button>`;
+          const mfBar=`<div class="-mx-1 mt-3 flex gap-1.5 overflow-x-auto px-1 pb-1" role="group" aria-label="멤버별로 보기">${mfChip("","전체",null)}${memberList().map(m=>mfChip(m.id,m.display_name,mfCnt(m.id))).join("")}</div>`;
+          content.innerHTML=`<div class="paper-panel max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-deep/12 p-5 shadow-2xl" data-mf-root="${book.id}"><div class="mb-3 flex items-start justify-between gap-3"><div><h3 class="font-serif text-xl text-deep">${escapeHtml(book.title)}</h3><p class="text-sm text-deep/55">${escapeHtml(book.author||"저자 미입력")}</p><p class="mt-1"><span class="guide-badge">🚩 이번 책의 길잡이: ${escapeHtml(memberNameById(book.guideId))}</span></p></div><button class="btn-ghost !py-1.5 !text-xs" data-close-modal="1">닫기</button></div><p class="text-xs text-deep/60">${canSelect?"최종 선택은 모두가 입력한 챕터에서만 가능합니다.":"길잡이만 최종 문장을 선택할 수 있습니다."}</p>${canSelect&&finalPending(book)?`<p class="mt-2 rounded-lg bg-gold/10 px-3 py-2 text-sm font-medium text-deep">🦋 완독했어요! 마음에 드는 구절의 「최종 선택」을 누르면 그 안에서 한 문장을 고를 수 있어요.</p>`:""}${mfBar}${rows}</div>`;
+          applyMemberFilter(content);
 
         } else if (type==="schedule-settings") {
           const book=bookById(meta.bookId);
@@ -2053,6 +2066,8 @@
             }
             openModal("confirm-candidate",{cid:c.id});return;
           }
+          const mfBtn=t.closest&&t.closest("[data-mf]");
+          if(mfBtn){const r=mfBtn.closest("[data-mf-root]");if(r){memberFilterByBook[r.dataset.mfRoot]=mfBtn.dataset.mf;applyMemberFilter(r);}return;}
           const hallMore=t.closest&&t.closest("[data-hall-more]");
           if(hallMore){const q=hallMore.previousElementSibling;const open=q.classList.toggle("is-clamped")===false;q.dataset.open=open?"1":"";hallMore.textContent=open?"접기 ▲":"더 보기 ▼";return;}
           const pickEl=t.closest&&t.closest("[data-select-final]");
