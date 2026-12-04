@@ -1568,6 +1568,49 @@
         await loadCandidates(); renderApp();
       }
 
+      // ── 새 소식(12-04) — 남이 한 일을 놓치지 않게 이달의 책 맨 위에 모아 보여준다 ──
+      // 소식 문구는 buildNews() 한 곳에서 만든다(나중에 카톡 등 바깥 알림이 붙어도 여기를 재사용).
+      // 본 소식은 기기별로 key 를 기억한다(localStorage). 처음 여는 기기는 최근 7일만. 내 행동은 빼고, 오늘의 읽기는 바로 아래 카드에 있으니 뺀다.
+      // 다음 책 후보 제목은 '포장 풀기' 전까지 비밀이라 쓰지 않는다
+      const NEWS_SEEN_KEY = "newsSeen", NEWS_DAYS = 7;
+      function newsSeen() { try { const v = JSON.parse(localStorage.getItem(NEWS_SEEN_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+      function newsMarkSeen(keys) { const all = [...new Set([...newsSeen(), ...keys])].slice(-300); try { localStorage.setItem(NEWS_SEEN_KEY, JSON.stringify(all)); } catch (e) {} }
+      function buildNews() {
+        const me = currentMemberId, since = dayjs().subtract(NEWS_DAYS, 'day'), out = [];
+        const add = (key, t, icon, text, go, day) => { if (t && dayjs(t).isAfter(since)) out.push({ key, t, icon, text, go, day }); };
+        const iga = n => "이이가이가가이이이가"[n % 10];   // 숫자 읽기 받침: 영·일·삼·육·칠·팔·십 → 이, 이·사·오·구 → 가
+        const md = d => d ? `${dayjs(d).month()+1}/${dayjs(d).date()}` : "";
+        cache.books.forEach(b => {
+          if (b.final_sentence_text && b.finalAt && b.final_sentence_member_id !== me)
+            add(`fs:${b.id}`, b.finalAt, "🦋", `${escapeHtml(memberNameById(b.final_sentence_member_id))}님이 《${escapeHtml(b.title)}》 올해의 문장을 골랐어요`, { tab: "hall" });
+          Object.entries(b.completedAt || {}).forEach(([c, d]) =>
+            add(`ch:${b.id}:${c}`, dayjs(d).hour(23).minute(59).toISOString(), "🔓", `《${escapeHtml(b.title)}》 Chapter ${c}${iga(+c)} 공개됐어요`, { tab: "reading", book: b.id, ch: +c }, true));
+        });
+        meetingEventsCache.forEach(e => {
+          if (e.created_by !== me) add(`me:${e.id}`, e.created_at, "📅", `${md(e.meeting_date)} 모임이 잡혔어요${e.location ? ` · 📍${escapeHtml(e.location)}` : ""}`, { tab: "meeting" });
+          (meetingPostsCache[e.id] || []).forEach(p => {
+            if (p.member_id === me) return;
+            const n = Array.isArray(p.photo_urls) ? p.photo_urls.length : 0, txt = (p.content || "").trim();
+            add(`mp:${p.id}`, p.created_at, "📸", `${escapeHtml(memberNameById(p.member_id))}님이 ${md(e.meeting_date)} 모임에 ${n ? `사진 ${n}장${txt ? "과 소감" : ""}` : "소감"}을 남겼어요`, { tab: "meeting" });
+          });
+        });
+        const byRound = {};
+        candidatesCache.forEach(c => {
+          if (c.status === "picked") add(`pk:${c.id}`, c.decided_at, "🎉", `다음 책이 정해졌어요!`, { tab: "reading" });
+          if (c.proposed_by === me) return;
+          const k = `${c.round}:${c.proposed_by}`; if (!byRound[k] || c.created_at > byRound[k].created_at) byRound[k] = c;
+        });
+        Object.entries(byRound).forEach(([k, c]) => add(`cp:${k}`, c.created_at, "🎁", `${escapeHtml(memberNameById(c.proposed_by))}님이 다음 책 후보를 포장했어요`, { tab: "reading" }));
+        return out.sort((a, b) => String(b.t).localeCompare(String(a.t)));
+      }
+      function newsDayAgo(t) { const n = dayjs().startOf('day').diff(dayjs(t).startOf('day'), 'day'); return n <= 0 ? "오늘" : n === 1 ? "어제" : `${n}일 전`; }
+      let newsShown = [];
+      function renderNewsCard() {
+        const seen = new Set(newsSeen()), items = buildNews().filter(x => !seen.has(x.key));
+        newsShown = items.slice(0, 5); if (!items.length) return "";
+        const more = items.length - newsShown.length;
+        return `<section class="paper-panel mb-6 rounded-2xl border-2 border-gold/40 p-4 shadow-lg" aria-label="새 소식"><div class="mb-2 flex items-center justify-between"><h3 class="text-base font-extrabold text-deep">🔔 새 소식 <span class="ml-1 rounded-full bg-gold px-2 py-0.5 text-xs text-white">${items.length}</span></h3><button type="button" class="text-xs font-semibold text-gold" data-news-ack="1">모두 확인</button></div><ul class="divide-y divide-deep/5">${newsShown.map((x,i)=>`<li><button type="button" class="flex w-full items-start gap-2 py-2 text-left" data-news-go="${i}"><span class="shrink-0 text-base leading-snug">${x.icon}</span><span class="min-w-0 flex-1 text-sm leading-snug text-deep/85">${x.text}</span><span class="shrink-0 pt-0.5 text-[11px] text-deep/40">${x.day?newsDayAgo(x.t):formatTimeAgo(x.t)}</span></button></li>`).join("")}</ul>${more>0?`<p class="mt-1 text-right text-[11px] text-deep/45">외 ${more}개 더</p>`:""}</section>`;
+      }
       // 이달의 책(12-04) — 챕터 9개 × 멤버 문장을 모두 펼치면 화면이 1만 px를 넘는다. 최근 챕터만 펼치고 나머지는 한 줄로 접는다
       const chOpen = {};
       function renderReadingTab() {
@@ -1601,6 +1644,7 @@
         }).join("");
         return `<main class="mx-auto max-w-content px-4 py-5 pb-28">
           ${tabHead(sel.is_book_of_the_month?"이달의 책":"미리 읽는 중", `챕터 ${prog.done}/${prog.total} 완료 · 내 문장 ${submitted.length}/${sel.totalChapters}`)}
+          ${renderNewsCard()}
           ${renderAdventCard()}
           <section class="paper-panel rounded-2xl border border-white/10 p-5 shadow-lg mb-6 bg-gradient-to-br from-white to-gray-50">
             <h3 class="text-lg font-extrabold text-deep mb-4">📖 오늘의 읽기</h3>
@@ -2118,6 +2162,16 @@
           if(t.closest&&t.closest('.duna-face')){dunaTap();return;}
           const logoEl=t.closest&&t.closest('[data-logo]');
           if(logoEl){logoTap(logoEl);return;}
+          if(t.closest&&t.closest("[data-news-ack]")){ newsMarkSeen(buildNews().map(x=>x.key)); renderApp(); return; }
+          const newsGo=t.closest&&t.closest("[data-news-go]");
+          if(newsGo){ const x=newsShown[+newsGo.dataset.newsGo]; if(!x) return; newsMarkSeen([x.key]);
+            if(x.go.book){ if(x.go.book!==currentBookId){ currentBookId=x.go.book; userPickedBook=!cache.books.find(b=>b.id===x.go.book)?.is_book_of_the_month; } chOpen[`${x.go.book}:${x.go.ch}`]=true; }
+            currentTab=x.go.tab; if(currentTab==="reading") await Promise.all([loadCandidates(), adventSync()]);
+            renderApp();
+            // 오늘의 읽기 댓글이 100ms 뒤에 채워지며 높이가 바뀌므로 그 뒤에 위치를 잡는다
+            if(x.go.book) setTimeout(()=>{ const el=document.querySelector(`[data-ch-key="${x.go.book}:${x.go.ch}"]`); if(el) window.scrollTo({top:el.getBoundingClientRect().top+window.scrollY-90,behavior:"smooth"}); },400);
+            else window.scrollTo(0,0);
+            return; }
           const tabEl=t.closest&&t.closest("[data-tab]");
           if(tabEl){
             currentTab=tabEl.getAttribute("data-tab");
