@@ -1591,6 +1591,12 @@
         }).join("");
         return `<main class="mx-auto max-w-content px-4 py-5 pb-28">
           ${tabHead(sel.is_book_of_the_month?"이달의 책":"미리 읽는 중", `챕터 ${prog.done}/${prog.total} 완료 · 내 문장 ${submitted.length}/${sel.totalChapters}`)}
+          ${renderAdventCard()}
+          <section class="paper-panel rounded-2xl border border-white/10 p-5 shadow-lg mb-6 bg-gradient-to-br from-white to-gray-50">
+            <h3 class="text-lg font-extrabold text-deep mb-4">📖 오늘의 읽기</h3>
+            <div class="mb-4"><div class="flex gap-3"><input type="text" id="daily-reading-input" class="input-field flex-1 text-sm" placeholder="오늘의 독서 생각을 나눠보세요..." maxlength="${DAILY_MAX_LEN}"><button id="daily-reading-post" class="btn-primary px-4 py-2.5 text-sm font-medium">게시</button></div><p class="mt-2 flex items-center justify-between text-xs text-deep/50"><span>${currentMemberName}님으로 게시됩니다</span><span id="daily-reading-count">0/${DAILY_MAX_LEN}</span></p></div>
+            <div class="daily-reading-scroll space-y-3" id="daily-reading-comments"></div>
+          </section>
 <div class="mb-6"><section class="paper-panel rounded-2xl border border-white/10 p-5 shadow-lg bg-gradient-to-br from-white to-gray-50">
             <div class="mb-3 flex items-center gap-2"><label for="reading-book-pick" class="text-[11px] font-semibold text-deep/45 whitespace-nowrap">읽는 중</label><select id="reading-book-pick" class="input-field !py-1.5 !text-sm">${cache.books.map(b=>`<option value="${b.id}" ${b.id===sel.id?"selected":""}>${escapeHtml(b.title)}${b.is_book_of_the_month?" · 이달의 책":""}</option>`).join("")}</select></div>
             <div class="flex items-center justify-between gap-4"><div><h2 class="text-2xl font-extrabold tracking-tight text-deep mt-1">${escapeHtml(sel.title)}</h2><p class="mt-2"><span class="guide-badge">⭐ 길잡이: ${escapeHtml(memberNameById(sel.guideId))}</span></p>${isDropout(sel,currentMemberId)?`<p class="mt-2 text-xs text-deep/50">이번 책은 쉬어가는 중이에요 ☕ 마음이 바뀌면 언제든 한 문장 남겨주세요~</p>`:""}</div><span class="text-sm font-bold text-gold bg-gold/10 px-3 py-1.5 rounded-full">${prog.done}/${prog.total} 완료</span></div>
@@ -1599,13 +1605,7 @@
             <form id="form-reading-input" class="mt-5 grid gap-3"><select class="input-field" name="chapter">${chapterOpts}</select><textarea class="input-field" rows="3" name="sentence" placeholder="기억에 남는 문장을 입력하세요" required></textarea><button class="btn-primary font-medium">문장 기록</button></form>
           </section></div>
           ${renderFinalNudgeCard()}
-          ${renderAdventCard()}
           ${renderPeekCard()}
-          <section class="paper-panel rounded-2xl border border-white/10 p-5 shadow-lg mb-6 bg-gradient-to-br from-white to-gray-50">
-            <h3 class="text-lg font-extrabold text-deep mb-4">📖 오늘의 읽기</h3>
-            <div class="mb-4"><div class="flex gap-3"><input type="text" id="daily-reading-input" class="input-field flex-1 text-sm" placeholder="오늘의 독서 생각을 나눠보세요..." maxlength="${DAILY_MAX_LEN}"><button id="daily-reading-post" class="btn-primary px-4 py-2.5 text-sm font-medium">게시</button></div><p class="mt-2 flex items-center justify-between text-xs text-deep/50"><span>${currentMemberName}님으로 게시됩니다</span><span id="daily-reading-count">0/${DAILY_MAX_LEN}</span></p></div>
-            <div class="daily-reading-scroll space-y-3" id="daily-reading-comments"></div>
-          </section>
           <div class="schedule-section"><div class="schedule-display"><div class="schedule-title"><span class="font-bold">📅 챕터별 목표 일정</span>${isAdmin||isGuideFor(sel)?`<button class="btn-ghost !px-3 !py-1.5 !text-xs font-medium" onclick="event.stopPropagation();window.openModal('schedule-settings',{bookId:'${sel.id}'})">일정 설정</button>`:''}</div>${renderScheduleList(sel)}</div></div>
           <section>${rows}</section>
         </main>`;
