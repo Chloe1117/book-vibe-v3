@@ -376,7 +376,7 @@
         refreshAdminAuth().finally(() => {
           loadMembers().then(() => {
             refreshFromDb().then(() => {
-              Promise.all([loadDailyReadings(), loadAllMeetingData(), loadCandidates(), adventSync()]).then(() => {
+              Promise.all([loadDailyReadings(), loadAllMeetingData(), loadCandidates(), adventSync(), loadTalks()]).then(() => {
                 subscribeRealtime(); renderApp();
               });
             });
@@ -1170,6 +1170,7 @@
           .on("postgres_changes",{event:"*",schema:"public",table:"books"},scheduleRefresh)
           .on("postgres_changes",{event:"*",schema:"public",table:"daily_readings"},scheduleDailyRefresh)
           .on("postgres_changes",{event:"*",schema:"public",table:"reading_reactions"},scheduleDailyRefresh)
+          .on("postgres_changes",{event:"*",schema:"public",table:"chapter_talks"},scheduleTalkRefresh)
           .subscribe();
       }
 
@@ -1604,6 +1605,11 @@
           Object.entries(b.completedAt || {}).forEach(([c, d]) =>
             add(`ch:${b.id}:${c}`, dayjs(d).hour(23).minute(59).toISOString(), "🔓", `《${escapeHtml(b.title)}》 Chapter ${c}${iga(+c)} 공개됐어요`, { tab: "reading", book: b.id, ch: +c }, true));
         });
+        talksCache.forEach(t => {
+          if (t.member_id === me) return;
+          const b = cache.books.find(x => x.id === t.book_id); if (!b || !talkOpen(b, t.chapter)) return;
+          add(`tk:${t.id}`, t.created_at, "💬", `${escapeHtml(memberNameById(t.member_id))}님이 《${escapeHtml(b.title)}》 Chapter ${t.chapter}에 이야기를 남겼어요`, { tab: "reading", book: b.id, ch: +t.chapter });
+        });
         meetingEventsCache.forEach(e => {
           if (e.created_by !== me) add(`me:${e.id}`, e.created_at, "📅", `${md(e.meeting_date)} 모임이 잡혔어요${e.location ? ` · 📍${escapeHtml(e.location)}` : ""}`, { tab: "meeting" });
           (meetingPostsCache[e.id] || []).forEach(p => {
@@ -1629,6 +1635,53 @@
         const more = items.length - newsShown.length;
         return `<section class="paper-panel mb-6 rounded-2xl border-2 border-gold/40 p-4 shadow-lg" aria-label="새 소식"><div class="mb-2 flex items-center justify-between"><h3 class="text-base font-extrabold text-deep">🔔 새 소식 <span class="ml-1 rounded-full bg-gold px-2 py-0.5 text-xs text-white">${items.length}</span></h3><button type="button" class="text-xs font-semibold text-gold" data-news-ack="1">모두 확인</button></div><ul class="divide-y divide-deep/5">${newsShown.map((x,i)=>`<li><button type="button" class="flex w-full items-start gap-2 py-2 text-left" data-news-go="${i}"><span class="shrink-0 text-base leading-snug">${x.icon}</span><span class="min-w-0 flex-1 text-sm leading-snug text-deep/85">${x.text}</span><span class="shrink-0 pt-0.5 text-[11px] text-deep/40">${x.day?newsDayAgo(x.t):formatTimeAgo(x.t)}</span></button></li>`).join("")}</ul>${more>0?`<p class="mt-1 text-right text-[11px] text-deep/45">외 ${more}개 더</p>`:""}</section>`;
       }
+      // 챕터 이야기(12-05) — 책 글귀(문장)와 따로, 그 챕터에서 느낀 점·나누고 싶은 이야기를 나눈다.
+      // 스포일러 방지: 남의 이야기는 '내 문장을 저장했거나 챕터가 공개됐을 때'만 보인다(미라님 12-05 A안).
+      // 문장 공개(전원 완료)보다 빠르게 열어, 다 읽은 사람끼리 바로 대화하게 한다. 테이블이 없으면 섹션을 숨긴다
+      let talksCache = [], talksOk = false, talkEditing = "";
+      async function loadTalks() {
+        try { const r = await sb.from("chapter_talks").select("*").order("created_at"); if (r.error) throw r.error; talksCache = r.data || []; talksOk = true; }
+        catch (e) { console.warn("챕터 이야기를 불러오지 못했습니다", e); talksCache = []; talksOk = false; }
+      }
+      const talksOf = (bookId, c) => talksCache.filter(t => t.book_id === bookId && +t.chapter === +c);
+      function talkOpen(book, c) { return !isChapterBlind(book, c) || !!(book.chapters[c]?.[currentMemberId] || "").trim(); }
+      async function addTalk(bookId, c, content) {
+        if (!currentMemberId) return false;
+        if (!applied(await sb.from("chapter_talks").insert({ book_id:bookId, chapter:c, member_id:currentMemberId, content }).select())) return false;
+        await loadTalks(); return true;
+      }
+      async function updateTalk(id, content) {
+        if (!applied(await sb.from("chapter_talks").update({ content, updated_at:new Date().toISOString() }).eq("id",id).eq("member_id",currentMemberId).select())) return false;
+        await loadTalks(); return true;
+      }
+      async function deleteTalk(id) {
+        if (!applied(await sb.from("chapter_talks").delete().eq("id",id).eq("member_id",currentMemberId).select())) return false;
+        await loadTalks(); return true;
+      }
+      let talkRtTimer = null;
+      function scheduleTalkRefresh() {
+        clearTimeout(talkRtTimer);
+        talkRtTimer = setTimeout(async () => { if (!isGatePassed || !currentMemberId) return; await loadTalks(); if (currentTab==="reading") renderAppKeep(); }, 300);
+      }
+      function talkBadge(book, c) { const n = talksOf(book.id, c).length; return talksOk && n ? `<span class="text-xs font-medium text-accent bg-accent/10 px-2 py-1 rounded-full whitespace-nowrap">💬 ${n}</span>` : ""; }
+      function renderTalks(book, c) {
+        if (!talksOk) return "";
+        const list = talksOf(book.id, c), open = talkOpen(book, c), fid = `${book.id}-${c}`;
+        const head = `<p class="text-xs font-bold text-deep/70">💬 이 챕터 이야기${list.length ? ` <span class="text-deep/40">${list.length}</span>` : ""}</p>`;
+        if (!open) {
+          const who = [...new Set(list.map(t => t.member_id))].map(memberNameById);
+          return `<div class="mx-4 mb-4 rounded-xl bg-deep/5 p-3">${head}<p class="mt-1 text-xs leading-relaxed text-deep/55">🔒 ${who.length ? `${escapeHtml(who.join("·"))}님이 이야기를 남겼어요. ` : ""}내 문장을 남기면 이 챕터 이야기가 열려요</p></div>`;
+        }
+        const items = list.map(t => {
+          const mine = t.member_id === currentMemberId, editing = mine && talkEditing === t.id;
+          const acts = mine && !editing ? `<span class="ml-auto flex shrink-0 gap-2 text-[11px]"><button type="button" class="text-deep/50" data-talk-edit="${t.id}">수정</button><button type="button" class="text-red-500/70" data-talk-del="${t.id}">삭제</button></span>` : "";
+          const body = editing
+            ? `<textarea class="input-field mt-1 text-sm" rows="3" id="talk-edit-${t.id}" maxlength="1000">${escapeHtml(t.content)}</textarea><div class="mt-1 flex justify-end gap-2"><button type="button" class="btn-ghost !px-3 !py-1 !text-xs" data-talk-cancel="1">취소</button><button type="button" class="btn-primary !px-3 !py-1 !text-xs" data-talk-save="${t.id}">저장</button></div>`
+            : `<p class="mt-0.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-deep/85">${escapeHtml(t.content)}</p>`;
+          return `<li class="py-2"><div class="flex items-baseline gap-2"><span class="text-xs font-bold text-gold">${escapeHtml(memberNameById(t.member_id))}</span><span class="text-[10px] text-deep/40">${formatTimeAgo(t.created_at)}${t.updated_at ? " · 수정됨" : ""}</span>${acts}</div>${body}</li>`;
+        }).join("");
+        return `<div class="mx-4 mb-4 rounded-xl bg-accent/5 p-3">${head}${items ? `<ul class="mt-1 divide-y divide-deep/5">${items}</ul>` : `<p class="mt-1 text-xs text-deep/50">이 챕터를 읽으며 든 생각, 같이 얘기하고 싶은 걸 남겨 보세요</p>`}<div class="mt-2 flex items-end gap-2"><textarea class="input-field flex-1 text-sm" rows="2" id="talk-new-${fid}" maxlength="1000" placeholder="느낀 점, 나누고 싶은 이야기…"></textarea><button type="button" class="btn-primary shrink-0 !px-3 !py-2 !text-xs" data-talk-post="${book.id}:${c}">남기기</button></div></div>`;
+      }
       // 이달의 책(12-04) — 챕터 9개 × 멤버 문장을 모두 펼치면 화면이 1만 px를 넘는다. 최근 챕터만 펼치고 나머지는 한 줄로 접는다
       const chOpen = {};
       function renderReadingTab() {
@@ -1650,7 +1703,7 @@
             ?`<span class="text-xs font-medium text-sage bg-sage/10 px-2 py-1 rounded-full whitespace-nowrap">✓ ${dayjs(doneAt).format('M/D')} 완료</span>`
             :(isChapterComplete(sel,c)?`<span class="text-xs font-medium text-deep/35 bg-deep/5 px-2 py-1 rounded-full whitespace-nowrap">완료 · 날짜 미기록</span>`:"");
           const key=`${sel.id}:${c}`, open=key in chOpen?chOpen[key]:c===lastCh;
-          return `<details class="ch-card mt-3 rounded-2xl border border-white/10 bg-white/85 shadow-sm" data-ch-key="${key}"${open?" open":""}><summary class="flex cursor-pointer items-center justify-between gap-2 p-4"><h4 class="flex items-center gap-1.5 text-base font-bold text-deep"><span class="ch-chev text-xs text-deep/40">▶</span>Chapter ${c}</h4><div class="flex items-center gap-1.5">${doneBadge}<span class="text-xs font-medium text-gold bg-gold/10 px-2 py-1 rounded-full whitespace-nowrap">${sub}/${active.length} 작성</span></div></summary><ul class="space-y-3 px-4 pb-4">${memberList().map(m=>{
+          return `<details class="ch-card mt-3 rounded-2xl border border-white/10 bg-white/85 shadow-sm" data-ch-key="${key}"${open?" open":""}><summary class="flex cursor-pointer items-center justify-between gap-2 p-4"><h4 class="flex items-center gap-1.5 text-base font-bold text-deep"><span class="ch-chev text-xs text-deep/40">▶</span>Chapter ${c}</h4><div class="flex items-center gap-1.5">${talkBadge(sel,c)}${doneBadge}<span class="text-xs font-medium text-gold bg-gold/10 px-2 py-1 rounded-full whitespace-nowrap">${sub}/${active.length} 작성</span></div></summary><ul class="space-y-3 px-4 pb-4">${memberList().map(m=>{
             const sentence=(sel.chapters[c]?.[m.id]||"").trim(), isOwn=m.id===currentMemberId, dropped=isDropout(sel,m.id);
             let disp;
             if (!sentence) disp=dropped?`<p class="text-sm text-deep/35 italic">이번 책은 쉬어가는 중이에요~ (다음 책에서 만나요 👋)</p>`:`<span class="text-deep/35">아직 기록 없음</span>`;
@@ -1658,7 +1711,7 @@
             else if (!blind) disp=`<p class="text-sm text-deep/90 leading-relaxed">${escapeHtml(sentence)}</p>`;
             else disp=`<p class="text-sm text-deep/35 italic">입력 완료~ (모두의 입력 대기 중...♡)</p>`;
             return `<li class="rounded-xl border border-white/10 bg-white/90 px-4 py-3 shadow-sm" data-chapter="${c}" data-member="${m.id}"><p class="text-[11px] font-bold text-gold mb-1">${escapeHtml(m.display_name)}${dropped?`<span class="ml-1.5 rounded-full bg-deep/10 px-1.5 py-0.5 text-[10px] font-medium text-deep/50">☕ 쉬어가는 중</span>`:""}</p><div class="mt-1">${disp}<div class="sentence-edit hidden mt-2"><textarea class="input-field text-sm" rows="2" id="edit-${c}-${m.id}">${escapeHtml(sentence)}</textarea><div class="mt-2 flex gap-2"><button class="btn-primary !px-3 !py-1.5 !text-xs font-medium" onclick="saveSentence(${c},'${m.id}')">저장</button><button class="btn-ghost !px-3 !py-1.5 !text-xs font-medium" onclick="cancelEdit(${c},'${m.id}')">취소</button></div></div></div></li>`;
-          }).join("")}</ul></details>`;
+          }).join("")}</ul>${renderTalks(sel,c)}</details>`;
         }).join("");
         return `<main class="mx-auto max-w-content px-4 py-5 pb-28">
           ${tabHead(sel.is_book_of_the_month?"이달의 책":"미리 읽는 중", `챕터 ${prog.done}/${prog.total} 완료 · 내 문장 ${submitted.length}/${sel.totalChapters}`)}
@@ -2180,13 +2233,27 @@
           if(t.closest&&t.closest('.duna-face')){dunaTap();return;}
           const logoEl=t.closest&&t.closest('[data-logo]');
           if(logoEl){logoTap(logoEl);return;}
+          const tkPost=t.closest&&t.closest("[data-talk-post]");
+          if(tkPost){ const [bid,ch]=tkPost.dataset.talkPost.split(":"), v=(document.getElementById(`talk-new-${bid}-${ch}`)?.value||"").trim();
+            if(!v){ showToast("내용을 입력해 주세요."); return; }
+            return withBusy("talk:"+bid+":"+ch,tkPost,async()=>{ if(await addTalk(bid,+ch,v)){ chOpen[`${bid}:${ch}`]=true; const y=window.scrollY; renderApp(); window.scrollTo(0,y); showToast("이야기를 남겼어요."); } else showToast("남기지 못했어요. 잠시 후 다시 시도해 주세요."); },"남기는 중…"); }
+          const tkEdit=t.closest&&t.closest("[data-talk-edit]");
+          if(tkEdit){ talkEditing=tkEdit.dataset.talkEdit; renderAppKeep(); document.getElementById(`talk-edit-${talkEditing}`)?.focus(); return; }
+          if(t.closest&&t.closest("[data-talk-cancel]")){ talkEditing=""; renderAppKeep(); return; }
+          const tkSave=t.closest&&t.closest("[data-talk-save]");
+          if(tkSave){ const id=tkSave.dataset.talkSave, v=(document.getElementById(`talk-edit-${id}`)?.value||"").trim();
+            if(!v){ showToast("내용을 입력해 주세요."); return; }
+            return withBusy("talkedit:"+id,tkSave,async()=>{ if(await updateTalk(id,v)){ talkEditing=""; renderAppKeep(); showToast("수정했어요."); } else showToast("수정하지 못했어요. 잠시 후 다시 시도해 주세요."); }); }
+          const tkDel=t.closest&&t.closest("[data-talk-del]");
+          if(tkDel){ const id=tkDel.dataset.talkDel; if(!(await appConfirm("이 이야기를 삭제할까요?"))) return;
+            if(await deleteTalk(id)){ renderAppKeep(); showToast("삭제했어요."); } else showToast("삭제하지 못했어요. 잠시 후 다시 시도해 주세요."); return; }
           const vyBtn=t.closest&&t.closest("[data-view-year]");
           if(vyBtn){ viewYear=+vyBtn.dataset.viewYear; renderApp(); window.scrollTo(0,0); return; }
           if(t.closest&&t.closest("[data-news-ack]")){ newsMarkSeen(buildNews().map(x=>x.key)); renderApp(); return; }
           const newsGo=t.closest&&t.closest("[data-news-go]");
           if(newsGo){ const x=newsShown[+newsGo.dataset.newsGo]; if(!x) return; newsMarkSeen([x.key]);
             if(x.go.book){ if(x.go.book!==currentBookId){ currentBookId=x.go.book; userPickedBook=!cache.books.find(b=>b.id===x.go.book)?.is_book_of_the_month; } chOpen[`${x.go.book}:${x.go.ch}`]=true; }
-            currentTab=x.go.tab; if(currentTab==="reading") await Promise.all([loadCandidates(), adventSync()]);
+            currentTab=x.go.tab; if(currentTab==="reading") await Promise.all([loadCandidates(), adventSync(), loadTalks()]);
             renderApp();
             // 오늘의 읽기 댓글이 100ms 뒤에 채워지며 높이가 바뀌므로 그 뒤에 위치를 잡는다
             if(x.go.book) setTimeout(()=>{ const el=document.querySelector(`[data-ch-key="${x.go.book}:${x.go.ch}"]`); if(el) window.scrollTo({top:el.getBoundingClientRect().top+window.scrollY-90,behavior:"smooth"}); },400);
@@ -2196,7 +2263,7 @@
           if(tabEl){
             currentTab=tabEl.getAttribute("data-tab");
             if(currentTab==="meeting"&&!meetingEventsCache.length) await loadAllMeetingData();
-            if(currentTab==="reading") await Promise.all([loadCandidates(), adventSync()]);   // 후보 신호는 realtime 구독이 없어 탭 진입 때 새로 읽는다
+            if(currentTab==="reading") await Promise.all([loadCandidates(), adventSync(), loadTalks()]);   // 후보 신호는 realtime 구독이 없어 탭 진입 때 새로 읽는다
             return renderApp();
           }
           if(t.id==="btn-logout"){logout();return;}
