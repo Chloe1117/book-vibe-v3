@@ -916,17 +916,19 @@
       const DAILY_PREVIEW_COUNT = 3;         // 기본으로 보여줄 최근 기록 수
       const DAILY_STEP = 5;                  // '더 보기' 한 번에 추가할 개수 (한꺼번에 다 펼치지 않는다)
       let dailyVisible = DAILY_PREVIEW_COUNT;
-      // 독서클럽 전용 리액션. 범용 SNS 세트(👍👏🎉)는 의미가 겹쳐 실제로 3~4개만 쓰였다.
+      // 일상 대화용 리액션(12-05 교체). 오늘의 읽기는 실제로 책 얘기보다 일상 얘기가 많아(미라님 12-05)
+      // 독서 전용 세트(🔖💡🤯☕🐢)를 내리고, 예전 기록에서 많이 쓰인 💗👍🔥👏🤣😢 중심으로 다시 짰다.
+      // 내린 이모지로 이미 남긴 반응은 지워지지 않고 칩으로 계속 보인다(목록 뒤에).
       // 이모지는 Emoji 12.0(2019) 이하에서만 고른다 — 🫠 같은 Emoji 14 는 Windows 10 에서 두부 박스로 뜬다.
       const REACTIONS = [
-        { emoji:'🔖', label:'밑줄 각'    },
-        { emoji:'💡', label:'나도 그생각' },
-        { emoji:'💗', label:'마음 몽글'   },
-        { emoji:'🤯', label:'머리 띵'    },
-        { emoji:'☕', label:'얘기해요'   },
-        { emoji:'🐢', label:'아직 여기'   },
-        { emoji:'🔥', label:'완독 응원'   },
-        { emoji:'🤣', label:'빵 터짐'    },
+        { emoji:'💗', label:'공감해요'  },
+        { emoji:'👍', label:'좋아요'    },
+        { emoji:'🤣', label:'빵 터짐'   },
+        { emoji:'😮', label:'오 진짜?'  },
+        { emoji:'🔥', label:'응원해요'  },
+        { emoji:'👏', label:'멋져요'    },
+        { emoji:'🙏', label:'고마워요'  },
+        { emoji:'😢', label:'토닥토닥'  },
       ];
       const REACTION_EMOJIS = REACTIONS.map(r => r.emoji);
       async function loadDailyReadings() {
