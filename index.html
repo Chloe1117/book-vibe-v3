@@ -159,6 +159,8 @@
         font-size: 0.75rem; color: rgba(26, 26, 46, 0.8); white-space: nowrap; text-align: left; }
       .reaction-option:hover { background: rgba(108, 92, 231, 0.1); }
       .reaction-option .ro-emoji { font-size: 1.05rem; line-height: 1; }
+      .reaction-option.is-on { background: rgba(0, 206, 201, 0.14); color: #1a1a2e; font-weight: 600; }
+      .reaction-option .ro-check { margin-left: auto; padding-left: 0.4rem; font-size: 0.7rem; color: #00a8a3; }
       /* 책벌레 마스코트 — app-root 밖에 둔다. renderApp 이 app-root 를 통째로 다시 그려서
          안에 두면 실시간 갱신마다 애니메이션이 처음부터 다시 시작된다.
          이모지는 Emoji 12.0 이하만(reaction-plan.md): 🐛📖 1.0 · 🦋 3.0 · 🐾👀 1.0 */
@@ -1002,13 +1004,17 @@
           : (expanded ? foldBtn : "");
         el.innerHTML = topBtn + list.map(r => {
           const name=r.club_members?.display_name||'알 수 없음', isOwner=r.member_id===currentMemberId;
-          const reactions=r.reactions||{};
-          // Show all existing reactions, not just new ones
-          const allEmojis = Object.keys(reactions).filter(e => reactions[e] > 0);
-          const chips = allEmojis.map(e => {
-            const reactors=(r.reading_reactions||[]).filter(x=>x.emoji===e);
-            const names=reactors.map(x=>x.member_id===currentMemberId?'나':x.club_members?.display_name||'?');
-            return `<span class="reaction-chip px-2 py-1 bg-deep/10 rounded-full text-xs flex items-center gap-1 cursor-pointer hover:bg-deep/20" data-emoji="${e}" data-reading-id="${r.id}" title="길게 누르면 누가 남겼는지 보여요" aria-label="${escapeHtml(e+' '+names.join(', '))}"><span>${e}</span><span class="font-medium">${reactions[e]}</span></span>`;
+          // 반응 칩(12-05) — 집계 JSON(reactions) 대신 실제 반응 행을 센다(JSON 이 행과 어긋난 글이 실제로 있었다).
+          // 내가 누른 반응은 색·테두리로 구분한다(그동안 눌렀는지 알 수 없어 두 번 눌러 취소되는 일이 있었다).
+          // 순서는 리액션 목록 순으로 고정 — 개수순이면 누르는 순간 칩이 손가락 밑에서 자리를 바꾼다
+          const rxRows=r.reading_reactions||[], rxCnt={};
+          rxRows.forEach(x=>{ rxCnt[x.emoji]=(rxCnt[x.emoji]||0)+1; });
+          const rxRank=e=>{ const i=REACTION_EMOJIS.indexOf(e); return i<0?99:i; };
+          const mineRx=new Set(rxRows.filter(x=>x.member_id===currentMemberId).map(x=>x.emoji));
+          const chips = Object.keys(rxCnt).sort((a,b)=>rxRank(a)-rxRank(b)).map(e => {
+            const names=rxRows.filter(x=>x.emoji===e).map(x=>x.member_id===currentMemberId?'나':x.club_members?.display_name||memberNameById(x.member_id)||'?');
+            const on=mineRx.has(e), lab=REACTIONS.find(x=>x.emoji===e)?.label||'';
+            return `<span class="reaction-chip px-2 py-1 rounded-full text-xs flex items-center gap-1 cursor-pointer ${on?'bg-accent/15 text-deep ring-1 ring-accent/60':'bg-deep/10 hover:bg-deep/20'}" role="button" aria-pressed="${on}" data-emoji="${e}" data-reading-id="${r.id}" title="길게 누르면 누가 남겼는지 보여요" aria-label="${escapeHtml(`${e} ${lab} ${names.join(', ')}`)}"><span>${e}</span><span class="${on?'font-bold':'font-medium'}">${rxCnt[e]}</span></span>`;
           }).join('');
           return `<div class="daily-reading-item p-4 bg-deep/5 rounded-lg" data-reading-id="${r.id}">
             <div class="flex items-start justify-between mb-2">
@@ -1021,7 +1027,7 @@
               <div class="relative shrink-0">
                 <button class="reaction-toggle-btn shrink-0 whitespace-nowrap px-3 py-1 bg-deep/10 hover:bg-deep/20 rounded-full text-xs" data-reading-id="${r.id}">+ 반응</button>
                 <div class="reaction-popup hidden absolute right-0 top-full mt-1 z-10 bg-white border border-deep/20 rounded-lg p-2 shadow-lg" style="width:max-content;max-width:calc(100vw - 2.5rem);" data-reading-id="${r.id}">
-                  <div class="grid gap-0.5" style="grid-template-columns:repeat(2,minmax(0,1fr));">${REACTIONS.map(x=>`<button type="button" class="reaction-option" data-emoji="${x.emoji}" data-reading-id="${r.id}"><span class="ro-emoji">${x.emoji}</span>${x.label}</button>`).join('')}</div>
+                  <div class="grid gap-0.5" style="grid-template-columns:repeat(2,minmax(0,1fr));">${REACTIONS.map(x=>`<button type="button" class="reaction-option${mineRx.has(x.emoji)?' is-on':''}" aria-pressed="${mineRx.has(x.emoji)}" data-emoji="${x.emoji}" data-reading-id="${r.id}"><span class="ro-emoji">${x.emoji}</span>${x.label}${mineRx.has(x.emoji)?'<span class="ro-check">✓</span>':''}</button>`).join('')}</div>
                 </div>
               </div>
             </div>
@@ -1029,18 +1035,11 @@
         }).join('') + moreBtn;
       }
       function handleReactionToggle(readingId, emoji) {
-        const r = dailyReadingsCache.find(x=>x.id===readingId);
+        const r = dailyReadingsCache.find(x=>String(x.id)===String(readingId));
         if (r) {
           const has = r.reading_reactions?.find(x=>x.member_id===currentMemberId&&x.emoji===emoji);
-          if (has) {
-            // Remove reaction
-            r.reactions[emoji]=Math.max(0,(r.reactions[emoji]||0)-1);
-            r.reading_reactions=r.reading_reactions?.filter(x=>!(x.member_id===currentMemberId&&x.emoji===emoji))||[];
-          } else {
-            // Add reaction
-            r.reactions[emoji]=(r.reactions[emoji]||0)+1;
-            (r.reading_reactions=r.reading_reactions||[]).push({member_id:currentMemberId,emoji});
-          }
+          if (has) r.reading_reactions=r.reading_reactions.filter(x=>!(x.member_id===currentMemberId&&x.emoji===emoji));
+          else (r.reading_reactions=r.reading_reactions||[]).push({member_id:currentMemberId,emoji});
           renderDailyReadingComments();
           // 누를 때만 튀어 오른다. 취소할 때는 조용히
           if (!has) reactionPop(readingId, emoji);
