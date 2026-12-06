@@ -1171,8 +1171,9 @@
           .on("postgres_changes",{event:"*",schema:"public",table:"books"},scheduleRefresh)
           .on("postgres_changes",{event:"*",schema:"public",table:"daily_readings"},scheduleDailyRefresh)
           .on("postgres_changes",{event:"*",schema:"public",table:"reading_reactions"},scheduleDailyRefresh)
-          .on("postgres_changes",{event:"*",schema:"public",table:"chapter_talks"},scheduleTalkRefresh)
-          .subscribe();
+          .on("postgres_changes",{event:"*",schema:"public",table:"chapter_talks"},scheduleTalkRefresh);
+        if (cmtOk) rtChannel.on("postgres_changes",{event:"*",schema:"public",table:"comments"},scheduleTalkRefresh);
+        rtChannel.subscribe();
       }
 
       // ── 모달 ──
@@ -1611,6 +1612,14 @@
           const b = cache.books.find(x => x.id === t.book_id); if (!b || !talkOpen(b, t.chapter)) return;
           add(`tk:${t.id}`, t.created_at, "💬", `${escapeHtml(memberNameById(t.member_id))}님이 《${escapeHtml(b.title)}》 Chapter ${t.chapter}에 이야기를 남겼어요`, { tab: "reading", book: b.id, ch: +t.chapter });
         });
+        cmtCache.forEach(x => {
+          if (x.member_id === me || x.target_kind !== "talk") return;
+          const t = talksCache.find(y => String(y.id) === String(x.target_id)); if (!t) return;
+          const b = cache.books.find(y => y.id === t.book_id); if (!b || !talkOpen(b, t.chapter)) return;
+          const myTalk = t.member_id === me, joined = cmtCache.some(y => y.target_id === x.target_id && y.member_id === me);
+          if (!myTalk && !joined) return;
+          add(`cm:${x.id}`, x.created_at, "↩️", `${escapeHtml(memberNameById(x.member_id))}님이 ${myTalk ? "내 " : x.member_id === t.member_id ? "" : `${escapeHtml(memberNameById(t.member_id))}님의 `}《${escapeHtml(b.title)}》 Chapter ${t.chapter} 이야기에 답글을 남겼어요`, { tab: "reading", book: b.id, ch: +t.chapter });
+        });
         meetingEventsCache.forEach(e => {
           if (e.created_by !== me) add(`me:${e.id}`, e.created_at, "📅", `${md(e.meeting_date)} 모임이 잡혔어요${e.location ? ` · 📍${escapeHtml(e.location)}` : ""}`, { tab: "meeting" });
           (meetingPostsCache[e.id] || []).forEach(p => {
@@ -1641,8 +1650,45 @@
       // 문장 공개(전원 완료)보다 빠르게 열어, 다 읽은 사람끼리 바로 대화하게 한다. 테이블이 없으면 섹션을 숨긴다
       let talksCache = [], talksOk = false, talkEditing = "";
       async function loadTalks() {
-        try { const r = await sb.from("chapter_talks").select("*").order("created_at"); if (r.error) throw r.error; talksCache = r.data || []; talksOk = true; }
+        try { const r = await sb.from("chapter_talks").select("*").order("created_at"); if (r.error) throw r.error; talksCache = r.data || []; talksOk = true; await loadComments(); }
         catch (e) { console.warn("챕터 이야기를 불러오지 못했습니다", e); talksCache = []; talksOk = false; }
+      }
+      // 댓글(12-07) — 공용 부품. target_kind + target_id 로 어떤 글에든 붙는다(첫 대상: 챕터 이야기 'talk').
+      // 한 단계만(답글에 답글 없음). 테이블이 없으면(cmtOk=false) 버튼째 숨긴다. sql/comments.sql
+      let cmtCache = [], cmtOk = false, cmtEditing = "", cmtOpen = "";
+      async function loadComments() {
+        try { const r = await sb.from("comments").select("*").order("created_at"); if (r.error) throw r.error; cmtCache = r.data || []; cmtOk = true; }
+        catch (e) { console.warn("댓글을 불러오지 못했습니다", e); cmtCache = []; cmtOk = false; }
+      }
+      const commentsOf = (kind, id) => cmtCache.filter(x => x.target_kind === kind && String(x.target_id) === String(id));
+      const cmtKey = k => { const i = k.indexOf(":"); return [k.slice(0, i), k.slice(i + 1)]; };
+      async function addComment(kind, id, content) {
+        if (!currentMemberId) return false;
+        if (!applied(await sb.from("comments").insert({ target_kind:kind, target_id:String(id), member_id:currentMemberId, content }).select())) return false;
+        await loadComments(); return true;
+      }
+      async function updateComment(id, content) {
+        if (!applied(await sb.from("comments").update({ content, updated_at:new Date().toISOString() }).eq("id",id).eq("member_id",currentMemberId).select())) return false;
+        await loadComments(); return true;
+      }
+      async function deleteComment(id) {
+        if (!applied(await sb.from("comments").delete().eq("id",id).eq("member_id",currentMemberId).select())) return false;
+        await loadComments(); return true;
+      }
+      function renderComments(kind, id) {
+        if (!cmtOk) return "";
+        const list = commentsOf(kind, id), key = `${kind}:${id}`, open = cmtOpen === key;
+        const items = list.map(x => {
+          const mine = x.member_id === currentMemberId, editing = mine && cmtEditing === x.id;
+          const acts = mine && !editing ? `<span class="ml-auto flex shrink-0 gap-2 text-[11px]"><button type="button" class="text-deep/50" data-cmt-edit="${x.id}">수정</button><button type="button" class="text-red-500/70" data-cmt-del="${x.id}">삭제</button></span>` : "";
+          const body = editing
+            ? `<textarea class="input-field mt-1 !py-1.5 text-sm" rows="2" id="cmt-edit-${x.id}" maxlength="500">${escapeHtml(x.content)}</textarea><div class="mt-1 flex justify-end gap-2"><button type="button" class="btn-ghost !px-3 !py-1 !text-xs" data-cmt-cancel="1">취소</button><button type="button" class="btn-primary !px-3 !py-1 !text-xs" data-cmt-save="${x.id}">저장</button></div>`
+            : `<p class="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-deep/80">${escapeHtml(x.content)}</p>`;
+          return `<li class="flex gap-1.5 py-1"><span class="pt-0.5 text-xs text-deep/30">↳</span><div class="min-w-0 flex-1"><div class="flex items-baseline gap-2"><span class="text-[11px] font-bold text-gold">${escapeHtml(memberNameById(x.member_id))}</span><span class="text-[10px] text-deep/40">${formatTimeAgo(x.created_at)}${x.updated_at ? " · 수정됨" : ""}</span>${acts}</div>${body}</div></li>`;
+        }).join("");
+        const toggle = `<button type="button" class="mt-1 text-[11px] font-semibold text-accent" data-cmt-toggle="${key}" aria-expanded="${open}">${open ? "닫기" : "↳ 답글 달기"}</button>`;
+        const form = open ? `<div class="mt-1 flex items-end gap-2 pl-4"><textarea class="input-field flex-1 !py-1.5 text-sm" rows="1" id="cmt-new-${kind}-${id}" maxlength="500" placeholder="답글 달기…"></textarea><button type="button" class="btn-primary shrink-0 !px-3 !py-1.5 !text-xs" data-cmt-post="${key}">등록</button></div>` : "";
+        return `<div class="mt-1 pl-1">${items ? `<ul class="mt-1 rounded-lg bg-white/60 px-2">${items}</ul>` : ""}${toggle}${form}</div>`;
       }
       const talksOf = (bookId, c) => talksCache.filter(t => t.book_id === bookId && +t.chapter === +c);
       function talkOpen(book, c) { return !isChapterBlind(book, c) || !!(book.chapters[c]?.[currentMemberId] || "").trim(); }
@@ -1656,6 +1702,8 @@
         await loadTalks(); return true;
       }
       async function deleteTalk(id) {
+        const cm = await sb.from("comments").delete().eq("target_kind","talk").eq("target_id",String(id));
+        if (cm.error && cmtOk) { console.error(cm.error); return false; }   // 0행은 정상 — 답글이 없는 이야기도 있다
         if (!applied(await sb.from("chapter_talks").delete().eq("id",id).eq("member_id",currentMemberId).select())) return false;
         await loadTalks(); return true;
       }
@@ -1679,7 +1727,7 @@
           const body = editing
             ? `<textarea class="input-field mt-1 text-sm" rows="3" id="talk-edit-${t.id}" maxlength="1000">${escapeHtml(t.content)}</textarea><div class="mt-1 flex justify-end gap-2"><button type="button" class="btn-ghost !px-3 !py-1 !text-xs" data-talk-cancel="1">취소</button><button type="button" class="btn-primary !px-3 !py-1 !text-xs" data-talk-save="${t.id}">저장</button></div>`
             : `<p class="mt-0.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-deep/85">${escapeHtml(t.content)}</p>`;
-          return `<li class="py-2"><div class="flex items-baseline gap-2"><span class="text-xs font-bold text-gold">${escapeHtml(memberNameById(t.member_id))}</span><span class="text-[10px] text-deep/40">${formatTimeAgo(t.created_at)}${t.updated_at ? " · 수정됨" : ""}</span>${acts}</div>${body}</li>`;
+          return `<li class="py-2"><div class="flex items-baseline gap-2"><span class="text-xs font-bold text-gold">${escapeHtml(memberNameById(t.member_id))}</span><span class="text-[10px] text-deep/40">${formatTimeAgo(t.created_at)}${t.updated_at ? " · 수정됨" : ""}</span>${acts}</div>${body}${editing ? "" : renderComments("talk", t.id)}</li>`;
         }).join("");
         return `<div class="mx-4 mb-4 rounded-xl bg-accent/5 p-3">${head}${items ? `<ul class="mt-1 divide-y divide-deep/5">${items}</ul>` : `<p class="mt-1 text-xs text-deep/50">이 챕터를 읽으며 든 생각, 같이 얘기하고 싶은 걸 남겨 보세요</p>`}<div class="mt-2 flex items-end gap-2"><textarea class="input-field flex-1 text-sm" rows="2" id="talk-new-${fid}" maxlength="1000" placeholder="느낀 점, 나누고 싶은 이야기…"></textarea><button type="button" class="btn-primary shrink-0 !px-3 !py-2 !text-xs" data-talk-post="${book.id}:${c}">남기기</button></div></div>`;
       }
@@ -2234,6 +2282,22 @@
           if(t.closest&&t.closest('.duna-face')){dunaTap();return;}
           const logoEl=t.closest&&t.closest('[data-logo]');
           if(logoEl){logoTap(logoEl);return;}
+          const cmTog=t.closest&&t.closest("[data-cmt-toggle]");
+          if(cmTog){ const k=cmTog.dataset.cmtToggle; cmtOpen=cmtOpen===k?"":k; cmtEditing=""; renderAppKeep(); if(cmtOpen){ const [kd,id]=cmtKey(k); document.getElementById(`cmt-new-${kd}-${id}`)?.focus({preventScroll:true}); } return; }
+          const cmPost=t.closest&&t.closest("[data-cmt-post]");
+          if(cmPost){ const k=cmPost.dataset.cmtPost, [kd,id]=cmtKey(k), v=(document.getElementById(`cmt-new-${kd}-${id}`)?.value||"").trim();
+            if(!v){ showToast("내용을 입력해 주세요."); return; }
+            return withBusy("cmt:"+k,cmPost,async()=>{ if(await addComment(kd,id,v)){ cmtOpen=""; renderAppKeep(); showToast("답글을 남겼어요."); } else showToast("남기지 못했어요. 잠시 후 다시 시도해 주세요."); },"남기는 중…"); }
+          const cmEdit=t.closest&&t.closest("[data-cmt-edit]");
+          if(cmEdit){ cmtEditing=cmEdit.dataset.cmtEdit; cmtOpen=""; renderAppKeep(); document.getElementById(`cmt-edit-${cmtEditing}`)?.focus(); return; }
+          if(t.closest&&t.closest("[data-cmt-cancel]")){ cmtEditing=""; renderAppKeep(); return; }
+          const cmSave=t.closest&&t.closest("[data-cmt-save]");
+          if(cmSave){ const id=cmSave.dataset.cmtSave, v=(document.getElementById(`cmt-edit-${id}`)?.value||"").trim();
+            if(!v){ showToast("내용을 입력해 주세요."); return; }
+            return withBusy("cmtedit:"+id,cmSave,async()=>{ if(await updateComment(id,v)){ cmtEditing=""; renderAppKeep(); showToast("수정했어요."); } else showToast("수정하지 못했어요. 잠시 후 다시 시도해 주세요."); }); }
+          const cmDel=t.closest&&t.closest("[data-cmt-del]");
+          if(cmDel){ const id=cmDel.dataset.cmtDel; if(!(await appConfirm("이 답글을 삭제할까요?"))) return;
+            if(await deleteComment(id)){ renderAppKeep(); showToast("삭제했어요."); } else showToast("삭제하지 못했어요. 잠시 후 다시 시도해 주세요."); return; }
           const tkPost=t.closest&&t.closest("[data-talk-post]");
           if(tkPost){ const [bid,ch]=tkPost.dataset.talkPost.split(":"), v=(document.getElementById(`talk-new-${bid}-${ch}`)?.value||"").trim();
             if(!v){ showToast("내용을 입력해 주세요."); return; }
@@ -2246,7 +2310,7 @@
             if(!v){ showToast("내용을 입력해 주세요."); return; }
             return withBusy("talkedit:"+id,tkSave,async()=>{ if(await updateTalk(id,v)){ talkEditing=""; renderAppKeep(); showToast("수정했어요."); } else showToast("수정하지 못했어요. 잠시 후 다시 시도해 주세요."); }); }
           const tkDel=t.closest&&t.closest("[data-talk-del]");
-          if(tkDel){ const id=tkDel.dataset.talkDel; if(!(await appConfirm("이 이야기를 삭제할까요?"))) return;
+          if(tkDel){ const id=tkDel.dataset.talkDel; const nc=commentsOf("talk",id).length; if(!(await appConfirm(nc?`이 이야기를 삭제할까요? 답글 ${nc}개도 함께 지워져요.`:"이 이야기를 삭제할까요?"))) return;
             if(await deleteTalk(id)){ renderAppKeep(); showToast("삭제했어요."); } else showToast("삭제하지 못했어요. 잠시 후 다시 시도해 주세요."); return; }
           const vyBtn=t.closest&&t.closest("[data-view-year]");
           if(vyBtn){ viewYear=+vyBtn.dataset.viewYear; renderApp(); window.scrollTo(0,0); return; }
