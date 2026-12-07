@@ -2540,8 +2540,19 @@
           longPressTarget = null;
         });
 
+        // 입력창 자동 높이(12-07) — 고정 2~3줄이라 길게 쓰면 앞 문장이 위로 밀려 안 보였다(미라님 폰 캡처).
+        // 쓰는 만큼 늘리되 키보드가 화면 절반을 덮으니 보이는 화면의 45%에서 멈추고, 그 뒤는 칸 안에서 스크롤한다
+        function autoGrow(ta){
+          if(!(ta instanceof HTMLTextAreaElement)||!ta.classList.contains("input-field")) return;
+          const cap=Math.round((window.visualViewport?.height||window.innerHeight)*0.45);
+          // height 를 auto 로 풀면 rows 기본 높이로 돌아가므로 줄어들 때도 원래 칸보다 작아지지 않는다
+          ta.style.height="auto"; const need=ta.scrollHeight+2;
+          ta.style.height=Math.min(need,cap)+"px"; ta.style.overflowY=need>cap?"auto":"hidden";
+        }
+        document.addEventListener("focusin",(e)=>autoGrow(e.target));
         // 오늘의 읽기 글자수 카운터 (maxlength 만 두면 남은 글자를 알 수 없다)
         document.addEventListener("input",(e)=>{
+          autoGrow(e.target);
           // NEXT BOOK 1단계 카드(인라인 폼)의 입력은 재렌더에 날아가지 않게 peekDraft 에 담아 둔다
           if(e.target?.form?.id==="form-propose-candidates"&&e.target.closest("section")&&e.target.name){peekDraft[e.target.name]=e.target.value;return;}
           if(e.target?.id==="edit-reading-input"){const c=document.getElementById("edit-reading-count");if(c)c.textContent=`${e.target.value.length}/${DAILY_MAX_LEN}`;return;}
