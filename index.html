@@ -1618,10 +1618,11 @@
 
       // ── 연말 리캡(12-08, 미라님 "유튜브 뮤직 연말 결산처럼") ──
       // 멤버마다 자기 기록으로 만든 스토리 카드. 집계는 이미 불러온 캐시만 쓴다(추가 조회·쓰기 없음).
-      // 12/22 18시 송년 모임에서 함께 연다 — 그 전엔 예고 카드만. 관리자(chloe)는 미리 볼 수 있다.
+      // 12/22 20시, 송년 모임 도중에 깜짝 등장한다(미라님 12-08 "미리 알려주고 싶지 않아") — 그 전엔 카드 자체가 없다.
+      // 관리자(chloe)만 미리 보기 카드가 보인다. 화면을 켜 둔 채 20시가 지나도 카드가 나타나게 타이머를 건다.
       // 3명이라 숫자를 나란히 놓으면 순위가 된다 → 남과 비교하는 문구는 쓰지 않는다(클럽 합계만 마지막에).
       const RECAP_YEAR = 2026;
-      const RECAP_OPEN = new Date("2026-12-22T18:00:00+09:00");
+      const RECAP_OPEN = new Date("2026-12-22T20:00:00+09:00");
       const RECAP_END = new Date("2027-01-31T23:59:59+09:00");
       const RECAP_TYPES = {
         "💗": ["공감 요정", "남의 하루에 가장 먼저 마음을 보태는 사람"],
@@ -1723,12 +1724,26 @@
       function renderRecapCard() {
         if (!currentMemberId || Date.now() > RECAP_END.getTime()) return "";
         const open = recapIsOpen();
-        const dday = Math.ceil((dayjs(RECAP_OPEN).startOf("day").valueOf() - dayjs().startOf("day").valueOf()) / 864e5);
-        const sub = open ? "올해 남긴 기록으로 만든 나만의 리캡이 도착했어요" : `12/22(화) 송년 모임에서 함께 열어요 · ${dday > 0 ? `D-${dday}` : "오늘 18시"}`;
+        if (!open && !recapCanPreview()) return "";
+        const sub = open ? "올해 남긴 기록으로 만든 나만의 리캡이 도착했어요" : "관리자만 보여요 · 12/22(화) 20시에 모두에게 나타나요";
         const btn = open ? `<button type="button" class="btn-primary !px-4 !py-2 !text-sm" onclick="openRecap()">열어 보기</button>`
-          : recapCanPreview() ? `<button type="button" class="btn-ghost !px-3 !py-1.5 !text-xs" onclick="openRecap()">미리 보기(관리자)</button>` : `<span class="text-2xl" aria-hidden="true">🔒</span>`;
-        return `<section class="mb-6 flex items-center justify-between gap-3 rounded-2xl p-4 shadow-lg text-white" style="background:linear-gradient(135deg,#6c5ce7,#1a1a2e)" aria-label="${RECAP_YEAR} 리캡"><div class="min-w-0"><p class="text-[11px] font-bold tracking-[0.2em] opacity-75">${RECAP_YEAR} RECAP</p><h3 class="mt-0.5 text-base font-extrabold">🎁 나의 ${RECAP_YEAR} 독서 리캡</h3><p class="mt-1 text-xs opacity-80">${sub}</p></div><div class="shrink-0 [&_.btn-ghost]:!text-white">${btn}</div></section>`;
+          : `<button type="button" class="btn-ghost !px-3 !py-1.5 !text-xs" onclick="openRecap()">미리 보기</button>`;
+        return `<section id="recap-card" class="mb-6 flex items-center justify-between gap-3 rounded-2xl p-4 shadow-lg text-white" style="background:linear-gradient(135deg,#6c5ce7,#1a1a2e)" aria-label="${RECAP_YEAR} 리캡"><div class="min-w-0"><p class="text-[11px] font-bold tracking-[0.2em] opacity-75">${RECAP_YEAR} RECAP</p><h3 class="mt-0.5 text-base font-extrabold">🎁 나의 ${RECAP_YEAR} 독서 리캡</h3><p class="mt-1 text-xs opacity-80">${sub}</p></div><div class="shrink-0 [&_.btn-ghost]:!text-white">${btn}</div></section>`;
       }
+      // 공개 시각을 넘기면(화면을 켜 둔 채든, 다른 앱 갔다 돌아왔든) 이달의 책에 카드를 띄우고 꽃가루를 뿌린다
+      let recapShownLive = false;
+      function recapCheckLive() {
+        if (recapShownLive || !recapIsOpen() || Date.now() > RECAP_END.getTime() || !isGatePassed || !currentMemberId) return;
+        recapShownLive = true;
+        if (currentTab === "reading" && !document.getElementById("recap-card")) { renderAppKeep(); recapConfetti(); }
+      }
+      (function recapArm() {
+        const ms = RECAP_OPEN.getTime() - Date.now();
+        if (ms <= 0) { recapShownLive = true; return; }
+        if (ms < 2147483000) setTimeout(recapCheckLive, ms + 500);
+        document.addEventListener("visibilitychange", () => { if (!document.hidden) recapCheckLive(); });
+        setInterval(recapCheckLive, 30000);
+      })();
 
       // ── 새 소식(12-04) — 남이 한 일을 놓치지 않게 이달의 책 맨 위에 모아 보여준다 ──
       // 소식 문구는 buildNews() 한 곳에서 만든다(나중에 카톡 등 바깥 알림이 붙어도 여기를 재사용).
