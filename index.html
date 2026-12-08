@@ -268,6 +268,32 @@
       .hall-quote.is-clamped { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
       .reaction-chip { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
       @keyframes chip-pop { 40% { transform: scale(1.25); } }
+      /* 연말 리캡(12-08) — 멤버별 스토리 카드. 화면 오른쪽 탭=다음, 왼쪽 탭=이전 */
+      #recap { position: fixed; inset: 0; z-index: 10002; display: flex; justify-content: center; background: #0d0d1a; color: #fff; -webkit-user-select: none; user-select: none; }
+      #recap .rc-frame { position: relative; width: 100%; max-width: 480px; height: 100%; overflow: hidden; }
+      #recap .rc-bars { position: absolute; top: 10px; left: 12px; right: 12px; z-index: 3; display: flex; gap: 4px; }
+      #recap .rc-bars i { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.28); }
+      #recap .rc-bars i.on { background: #fff; }
+      #recap .rc-close { position: absolute; top: 20px; right: 10px; z-index: 4; width: 40px; height: 40px; border-radius: 999px; font-size: 22px; line-height: 40px; text-align: center; color: #fff; background: rgba(0,0,0,.18); }
+      #recap .rc-slide { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; padding: 64px 28px 48px; animation: rc-in .45s ease both; }
+      #recap .rc-kicker { font-size: 12px; font-weight: 800; letter-spacing: .22em; opacity: .75; }
+      #recap .rc-big { font-size: 64px; font-weight: 900; line-height: 1.05; margin: 10px 0 6px; }
+      #recap .rc-title { font-size: 26px; font-weight: 900; line-height: 1.3; margin-top: 10px; }
+      #recap .rc-sub { font-size: 15px; line-height: 1.6; opacity: .88; margin-top: 10px; }
+      #recap .rc-quote { margin-top: 18px; padding: 16px 18px; border-radius: 16px; background: rgba(255,255,255,.14); font-size: 16px; line-height: 1.65; display: -webkit-box; -webkit-line-clamp: 7; -webkit-box-orient: vertical; overflow: hidden; }
+      #recap .rc-covers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 20px; }
+      #recap .rc-covers span { aspect-ratio: 2 / 3; border-radius: 6px; overflow: hidden; background: rgba(255,255,255,.15); display: flex; align-items: center; justify-content: center; font-size: 10px; padding: 4px; text-align: center; animation: rc-pop .5s ease both; }
+      #recap .rc-covers img { width: 100%; height: 100%; object-fit: cover; }
+      #recap .rc-rows { margin-top: 18px; display: grid; gap: 10px; }
+      #recap .rc-rows div { display: flex; justify-content: space-between; gap: 12px; padding: 12px 16px; border-radius: 14px; background: rgba(255,255,255,.12); font-size: 15px; }
+      #recap .rc-rows b { font-weight: 900; }
+      #recap .rc-emoji { font-size: 84px; line-height: 1; margin: 6px 0; animation: rc-pop .6s ease both; }
+      #recap .rc-btns { display: flex; gap: 10px; margin-top: 26px; position: relative; z-index: 5; }
+      #recap .rc-btns button { flex: 1; padding: 13px 0; border-radius: 999px; font-weight: 800; font-size: 15px; background: #fff; color: #1a1a2e; }
+      #recap .rc-btns button.ghost { background: rgba(255,255,255,.16); color: #fff; }
+      @keyframes rc-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+      @keyframes rc-pop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+      @media (prefers-reduced-motion: reduce) { #recap .rc-slide, #recap .rc-covers span, #recap .rc-emoji { animation: none; } }
       @media (prefers-reduced-motion: reduce) {
         .confetti-piece, .reaction-float, .cover-fly { display: none; }
         .reaction-chip.chip-pop { animation: none; }
@@ -1589,6 +1615,120 @@
         await loadCandidates(); renderApp();
       }
 
+      // ── 연말 리캡(12-08, 미라님 "유튜브 뮤직 연말 결산처럼") ──
+      // 멤버마다 자기 기록으로 만든 스토리 카드. 집계는 이미 불러온 캐시만 쓴다(추가 조회·쓰기 없음).
+      // 12/22 18시 송년 모임에서 함께 연다 — 그 전엔 예고 카드만. 관리자(chloe)는 미리 볼 수 있다.
+      // 3명이라 숫자를 나란히 놓으면 순위가 된다 → 남과 비교하는 문구는 쓰지 않는다(클럽 합계만 마지막에).
+      const RECAP_YEAR = 2026;
+      const RECAP_OPEN = new Date("2026-12-22T18:00:00+09:00");
+      const RECAP_END = new Date("2027-01-31T23:59:59+09:00");
+      const RECAP_TYPES = {
+        "💗": ["공감 요정", "남의 하루에 가장 먼저 마음을 보태는 사람"],
+        "👍": ["든든한 지지자", "어떤 이야기든 엄지부터 올려 주는 사람"],
+        "🤣": ["분위기 메이커", "웃음 포인트를 절대 놓치지 않는 사람"],
+        "😮": ["호기심 탐험가", "작은 이야기에도 눈이 반짝이는 사람"],
+        "🔥": ["열정 부스터", "읽는 사람에게 불을 붙여 주는 사람"],
+        "👏": ["박수 장인", "남의 한 걸음에 크게 박수 쳐 주는 사람"],
+        "🙏": ["감사 수집가", "고마움을 꼭 표현하는 사람"],
+        "😢": ["다정한 토닥러", "힘든 날을 먼저 알아채는 사람"],
+      };
+      const recapIsOpen = () => Date.now() >= RECAP_OPEN.getTime();
+      const recapCanPreview = () => currentMemberId === "chloe";
+      function inRecapYear(t) { return !!t && dayjs(t).year() === RECAP_YEAR; }
+      function computeRecap(me) {
+        const topOf = cnt => Object.entries(cnt).sort((a, b) => b[1] - a[1])[0] || null;
+        const books = cache.books.filter(b => bookYear(b) === RECAP_YEAR && Object.values(b.chapters || {}).some(ch => Object.values(ch || {}).some(v => String(v || "").trim())));
+        let sentences = 0, clubSentences = 0; const perBook = {};
+        books.forEach(b => { for (let c = 1; c <= b.totalChapters; c++) memberList().forEach(m => {
+          if (!String(b.chapters[c]?.[m.id] || "").trim()) return;
+          clubSentences++; if (m.id === me) { sentences++; perBook[b.id] = (perBook[b.id] || 0) + 1; }
+        }); });
+        const myBooks = books.filter(b => perBook[b.id]);
+        const topBookE = topOf(perBook), topBook = topBookE ? { book: cache.books.find(b => b.id === topBookE[0]), n: topBookE[1] } : null;
+        const picks = books.filter(b => b.final_sentence_member_id === me && b.final_sentence_text).sort((a, b) => String(b.finalAt || "").localeCompare(String(a.finalAt || "")));
+        const readings = dailyReadingsCache.filter(r => inRecapYear(r.created_at));
+        const mine = readings.filter(r => r.member_id === me);
+        const byMonth = {}, byDow = {}, days = new Set();
+        mine.forEach(r => { const d = dayjs(r.created_at); byMonth[d.month() + 1] = (byMonth[d.month() + 1] || 0) + 1; byDow[d.day()] = (byDow[d.day()] || 0) + 1; days.add(d.format("YYYY-MM-DD")); });
+        let streak = 0; [...days].sort().forEach((d, i, a) => { let n = 1; while (days.has(dayjs(d).subtract(n, "day").format("YYYY-MM-DD"))) n++; streak = Math.max(streak, n); });
+        const given = {}, fromWho = {}; let givenN = 0, gotN = 0, clubRx = 0;
+        readings.forEach(r => (r.reading_reactions || []).forEach(x => {
+          clubRx++;
+          if (x.member_id === me) { givenN++; given[x.emoji] = (given[x.emoji] || 0) + 1; }
+          if (r.member_id === me && x.member_id !== me) { gotN++; fromWho[x.member_id] = (fromWho[x.member_id] || 0) + 1; }
+        }));
+        const events = meetingEventsCache.filter(e => eventYear(e) === RECAP_YEAR && e.meeting_date && !dayjs(e.meeting_date).isAfter(dayjs(), "day"));
+        let myPosts = 0, myPhotos = 0; const joined = new Set();
+        events.forEach(e => (meetingPostsCache[e.id] || []).forEach(p => { if (p.member_id !== me) return; myPosts++; joined.add(e.id); myPhotos += Array.isArray(p.photo_urls) ? p.photo_urls.length : 0; }));
+        return { books, myBooks, sentences, clubSentences, topBook, picks, daily: mine.length, clubDaily: readings.length, firstDaily: mine.length ? mine.map(r => r.created_at).sort()[0] : null,
+          topMonth: topOf(byMonth), topDow: topOf(byDow), streak, givenN, topEmoji: topOf(given), gotN, topFan: topOf(fromWho), clubRx,
+          meetings: events.length, joined: joined.size, myPosts, myPhotos };
+      }
+      function recapSlides(me) {
+        const R = computeRecap(me), name = escapeHtml(memberNameById(me)), slides = [];
+        const add = (bg, html) => slides.push({ bg, html });
+        add("linear-gradient(160deg,#6c5ce7,#1a1a2e)", `<p class="rc-kicker">BODA BOOK CLUB · ${RECAP_YEAR}</p><p class="rc-title" style="font-size:34px">${name}님의<br>${RECAP_YEAR} 독서 리캡</p><p class="rc-sub">올해 '보다'에 남긴 기록을 모아 봤어요.<br>화면을 톡 누르면 다음으로 넘어가요 →</p>`);
+        const covers = R.books.slice(0, 12).map((b, i) => `<span style="animation-delay:${i * .07}s">${b.coverUrl ? `<img src="${escapeHtml(b.coverUrl)}" alt="${escapeHtml(b.title)}">` : escapeHtml(b.title)}</span>`).join("");
+        add("linear-gradient(160deg,#00b894,#0b3d33)", `<p class="rc-kicker">함께 읽은 책</p><p class="rc-big">${R.books.length}권</p><p class="rc-sub">올해 셋이 함께 펼친 책이에요.${!R.myBooks.length ? "" : R.myBooks.length === R.books.length ? " 모든 책에 내 문장이 남아 있어요." : ` 그중 ${R.myBooks.length}권에 내 문장이 남아 있어요.`}</p><div class="rc-covers">${covers}</div>`);
+        if (R.sentences) add("linear-gradient(160deg,#e17055,#5a1e12)", `<p class="rc-kicker">내가 밑줄 그은 문장</p><p class="rc-big">${R.sentences}개</p>${R.topBook?.book ? `<p class="rc-sub">가장 많이 남긴 책은<br><b style="font-size:20px">《${escapeHtml(R.topBook.book.title)}》</b> · ${R.topBook.n}개</p>` : ""}`);
+        if (R.picks.length) { const p = R.picks[0]; add("linear-gradient(160deg,#fdcb6e,#8a5a00)", `<p class="rc-kicker">올해의 문장</p><p class="rc-title">내 문장이 올해의 문장으로<br><b style="font-size:40px">${R.picks.length}번</b> 뽑혔어요 🦋</p><div class="rc-quote">“${escapeHtml(p.final_sentence_text)}”</div><p class="rc-sub" style="font-size:13px">《${escapeHtml(p.title)}》${p.final_sentence_chapter ? ` Chapter ${p.final_sentence_chapter}` : ""}</p>`); }
+        if (R.daily) {
+          const dow = R.topDow ? "일월화수목금토"[+R.topDow[0]] : "";
+          add("linear-gradient(160deg,#0984e3,#0a2a4a)", `<p class="rc-kicker">오늘의 읽기</p><p class="rc-big">${R.daily}번</p><p class="rc-sub">${R.firstDaily ? `${dayjs(R.firstDaily).format("M월 D일")}에 첫 기록을 남겼어요.` : ""}</p><div class="rc-rows">${R.topMonth ? `<div><span>가장 많이 쓴 달</span><b>${R.topMonth[0]}월 · ${R.topMonth[1]}번</b></div>` : ""}${dow ? `<div><span>자주 쓴 요일</span><b>${dow}요일</b></div>` : ""}${R.streak > 1 ? `<div><span>최장 연속 기록</span><b>${R.streak}일</b></div>` : ""}</div>`);
+        }
+        if (R.givenN) {
+          const e = R.topEmoji?.[0] || "💗", t = RECAP_TYPES[e] || ["리액션 장인", "누구보다 반응이 빠른 사람"];
+          add("linear-gradient(160deg,#e84393,#4a0f2c)", `<p class="rc-kicker">나의 북클럽 캐릭터</p><p class="rc-emoji">${e}</p><p class="rc-title">${t[0]}</p><p class="rc-sub">${t[1]}.<br>올해 리액션 ${R.givenN}번, 그중 ${e}를 ${R.topEmoji?.[1] || 0}번 눌렀어요.</p>`);
+        }
+        if (R.gotN) add("linear-gradient(160deg,#a29bfe,#2d2366)", `<p class="rc-kicker">받은 마음</p><p class="rc-big">${R.gotN}개</p><p class="rc-sub">내 오늘의 읽기에 멤버들이 남긴 리액션이에요.${R.topFan ? `<br><br>가장 자주 반응해 준 멤버는<br><b style="font-size:22px">${escapeHtml(memberNameById(R.topFan[0]))}님</b> 💌` : ""}</p>`);
+        if (R.meetings) add("linear-gradient(160deg,#00cec9,#06393a)", `<p class="rc-kicker">모임</p><p class="rc-big">${R.meetings}번</p><p class="rc-sub">올해 얼굴 보고 이야기 나눈 날이에요.</p>${R.myPosts ? `<div class="rc-rows"><div><span>소감을 남긴 모임</span><b>${R.joined}번</b></div>${R.myPhotos ? `<div><span>올린 사진</span><b>${R.myPhotos}장</b></div>` : ""}</div>` : ""}`);
+        add("linear-gradient(160deg,#1a1a2e,#6c5ce7)", `<p class="rc-kicker">우리 '보다'의 ${RECAP_YEAR}</p><div class="rc-rows"><div><span>함께 읽은 책</span><b>${R.books.length}권</b></div><div><span>모은 문장</span><b>${R.clubSentences}개</b></div><div><span>오늘의 읽기</span><b>${R.clubDaily}번</b></div><div><span>주고받은 리액션</span><b>${R.clubRx}번</b></div>${R.meetings ? `<div><span>모임</span><b>${R.meetings}번</b></div>` : ""}</div><p class="rc-title" style="font-size:22px">${RECAP_YEAR + 1}년에도 같이 읽어요 📚</p><div class="rc-btns"><button type="button" class="ghost" data-rc="again">처음부터</button><button type="button" data-rc="close">닫기</button></div>`);
+        return slides;
+      }
+      function recapConfetti() {
+        const glyphs = ["📚", "✨", "💗", "🔖", "🎉"];
+        for (let i = 0; i < 30; i++) {
+          const p = document.createElement("span"); p.className = "confetti-piece"; p.textContent = glyphs[i % glyphs.length];
+          p.style.left = (Math.random() * 100) + "vw"; p.style.fontSize = (14 + Math.random() * 14) + "px"; p.style.zIndex = "10003";
+          p.style.setProperty("--dx", (Math.random() * 120 - 60) + "px"); p.style.setProperty("--rot", (Math.random() * 720 - 360) + "deg");
+          p.style.setProperty("--delay", (Math.random() * .6) + "s"); p.style.setProperty("--dur", (2.2 + Math.random() * 1.2) + "s");
+          document.body.appendChild(p); setTimeout(() => p.remove(), 4000);
+        }
+      }
+      function openRecap() {
+        if (!currentMemberId || document.getElementById("recap")) return;
+        const slides = recapSlides(currentMemberId), prevFocus = document.activeElement;
+        let i = 0;
+        const el = document.createElement("div"); el.id = "recap"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", `${RECAP_YEAR} 독서 리캡`);
+        const draw = () => {
+          const sl = slides[i];
+          el.innerHTML = `<div class="rc-frame" style="background:${sl.bg}"><div class="rc-bars">${slides.map((_, k) => `<i class="${k <= i ? "on" : ""}"></i>`).join("")}</div><button type="button" class="rc-close" data-rc="close" aria-label="닫기">×</button><div class="rc-slide" aria-live="polite">${sl.html}</div></div>`;
+          if (i === slides.length - 1) recapConfetti();
+        };
+        const go = d => { const n = Math.max(0, Math.min(slides.length - 1, i + d)); if (n !== i) { i = n; draw(); } };
+        const close = () => { el.remove(); document.removeEventListener("keydown", key, true); document.body.style.overflow = ""; try { prevFocus?.focus?.(); } catch (e) {} };
+        const key = e => { if (e.key === "Escape") { e.preventDefault(); close(); } else if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); go(1); } else if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); } };
+        el.addEventListener("click", e => {
+          const b = e.target.closest("[data-rc]");
+          if (b) { if (b.dataset.rc === "close") close(); else { i = 0; draw(); } return; }
+          const r = el.querySelector(".rc-frame").getBoundingClientRect();
+          go(e.clientX - r.left < r.width * .3 ? -1 : 1);
+        });
+        document.addEventListener("keydown", key, true);
+        document.body.style.overflow = "hidden";
+        document.body.appendChild(el); draw();
+      }
+      window.openRecap = openRecap;
+      function renderRecapCard() {
+        if (!currentMemberId || Date.now() > RECAP_END.getTime()) return "";
+        const open = recapIsOpen();
+        const dday = Math.ceil((dayjs(RECAP_OPEN).startOf("day").valueOf() - dayjs().startOf("day").valueOf()) / 864e5);
+        const sub = open ? "올해 남긴 기록으로 만든 나만의 리캡이 도착했어요" : `12/22(화) 송년 모임에서 함께 열어요 · ${dday > 0 ? `D-${dday}` : "오늘 18시"}`;
+        const btn = open ? `<button type="button" class="btn-primary !px-4 !py-2 !text-sm" onclick="openRecap()">열어 보기</button>`
+          : recapCanPreview() ? `<button type="button" class="btn-ghost !px-3 !py-1.5 !text-xs" onclick="openRecap()">미리 보기(관리자)</button>` : `<span class="text-2xl" aria-hidden="true">🔒</span>`;
+        return `<section class="mb-6 flex items-center justify-between gap-3 rounded-2xl p-4 shadow-lg text-white" style="background:linear-gradient(135deg,#6c5ce7,#1a1a2e)" aria-label="${RECAP_YEAR} 리캡"><div class="min-w-0"><p class="text-[11px] font-bold tracking-[0.2em] opacity-75">${RECAP_YEAR} RECAP</p><h3 class="mt-0.5 text-base font-extrabold">🎁 나의 ${RECAP_YEAR} 독서 리캡</h3><p class="mt-1 text-xs opacity-80">${sub}</p></div><div class="shrink-0 [&_.btn-ghost]:!text-white">${btn}</div></section>`;
+      }
+
       // ── 새 소식(12-04) — 남이 한 일을 놓치지 않게 이달의 책 맨 위에 모아 보여준다 ──
       // 소식 문구는 buildNews() 한 곳에서 만든다(나중에 카톡 등 바깥 알림이 붙어도 여기를 재사용).
       // 본 소식은 기기별로 key 를 기억한다(localStorage). 처음 여는 기기는 최근 7일만. 내 행동은 빼고, 오늘의 읽기는 바로 아래 카드에 있으니 뺀다.
@@ -1765,6 +1905,7 @@
         return `<main class="mx-auto max-w-content px-4 py-5 pb-28">
           ${tabHead(sel.is_book_of_the_month?"이달의 책":"미리 읽는 중", `챕터 ${prog.done}/${prog.total} 완료 · 내 문장 ${submitted.length}/${sel.totalChapters}`)}
           ${renderNewsCard()}
+          ${renderRecapCard()}
           ${renderAdventCard()}
           <section class="paper-panel rounded-2xl border border-white/10 p-5 shadow-lg mb-6 bg-gradient-to-br from-white to-gray-50">
             <h3 class="text-lg font-extrabold text-deep mb-4">📖 오늘의 읽기</h3>
