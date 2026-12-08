@@ -268,6 +268,15 @@
       .hall-quote.is-clamped { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
       .reaction-chip { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
       @keyframes chip-pop { 40% { transform: scale(1.25); } }
+      /* 표지 퀴즈(12-08) — 송년회 진행용. 이모지 → 표지 조각(크게 확대·흐림) → 넓은 조각 → 첫 단어 → 정답 */
+      #quiz { position: fixed; inset: 0; z-index: 10002; display: flex; justify-content: center; background: #0d0d1a; color: #fff; }
+      #quiz .qz-frame { position: relative; width: 100%; max-width: 480px; height: 100%; overflow-y: auto; padding: 18px 20px 28px; background: linear-gradient(160deg,#2d3436,#1a1a2e); }
+      #quiz .qz-cover { position: relative; width: 62%; max-width: 240px; aspect-ratio: 2 / 3; margin: 14px auto 0; border-radius: 12px; overflow: hidden; background: rgba(255,255,255,.08); box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+      #quiz .qz-cover img { width: 100%; height: 100%; object-fit: cover; transition: transform .7s ease, filter .7s ease; }
+      #quiz .qz-emoji { font-size: 38px; line-height: 1.35; text-align: center; letter-spacing: 2px; margin-top: 18px; word-break: keep-all; }
+      #quiz .qz-btn { border-radius: 999px; padding: 11px 16px; font-weight: 800; font-size: 14px; background: #fff; color: #1a1a2e; }
+      #quiz .qz-btn.ghost { background: rgba(255,255,255,.14); color: #fff; }
+      #quiz .qz-who { border-radius: 14px; padding: 10px 6px; font-weight: 800; font-size: 14px; background: rgba(255,255,255,.12); color: #fff; }
       /* 보다 어워즈 배지(12-08) — 이름 옆 이모지. 누르면 상 이름·이유 */
       .award-badge { display: inline-flex; align-items: center; margin-left: 3px; padding: 0 2px; font-size: 0.95em; line-height: 1; vertical-align: baseline; background: none; border: 0; cursor: pointer; }
       #award-show { position: fixed; inset: 0; z-index: 10002; display: flex; align-items: center; justify-content: center; padding: 1.25rem; background: rgba(13,13,26,.72); }
@@ -1623,6 +1632,77 @@
         await loadCandidates(); renderApp();
       }
 
+      // ── 표지 퀴즈(12-08, 미라님 "문장을 이미지로 · 어느 책 문장인지 · 표지 특정 부분만 잘라 흐리게") ──
+      // 송년회 진행용. chloe 폰 한 대로 진행하고 셋이 소리 내서 맞힌다. DB 에 쓰지 않는다(진행 상태는 이 기기에만).
+      // 공개 저장소라 문장 원문은 넣지 않는다 — 책·챕터·회원 위치만 두고 문장은 이미 불러온 books 에서 읽는다(12월 달력과 같은 방식).
+      // crop: 표지에서 확대할 지점(%). z2: 2단계 확대 배율(기본 2.2 — 제목 글자가 큰 표지는 3으로 좁힌다). 제목 글자를 피해 그림의 특징적인 부분으로 골랐다. 단계: 0 이모지 · 1 조각(5배·흐림) · 2 넓은 조각(2.2배) · 3 첫 단어 · 4 정답
+      const QUIZ = [
+        { book: "b1", ch: 1, mid: "chloe", emoji: "🌪️🙅🎮 → 🗣️✍️✅", crop: [8, 6], z2: 3 },
+        { book: "b2", ch: 1, mid: "chloe", emoji: "👵🕯️⛓️ → 🧶🕊️", crop: [48, 56] },
+        { book: "b3", ch: 2, mid: "mary",  emoji: "🎲🎲🎲 → 📣", crop: [62, 46] },
+        { book: "b4", ch: 7, mid: "chad",  emoji: "😞🏳️ → 📅🔜", crop: [50, 52] },
+        { book: "b5", ch: 6, mid: "chad",  emoji: "💃🚫📅 = 🗑️", crop: [34, 14] },
+        { book: "b6", ch: 3, mid: "mary",  emoji: "👩👩👵💬💬 → 😴🍯", crop: [86, 12] },
+        { book: "b7", ch: 6, mid: "mary",  emoji: "😈🥊😈😈", crop: [50, 46] },
+        { book: "b8", ch: 2, mid: "chad",  emoji: "👖🗒️🙏🤏", crop: [86, 52] },
+      ];
+      const QUIZ_PTS = [4, 3, 2, 1, 0], QUIZ_KEY = "coverQuiz2026";
+      const quizLoad = () => { try { const v = JSON.parse(localStorage.getItem(QUIZ_KEY) || "null"); if (v && Array.isArray(v.log)) return v; } catch (e) {} return { q: 0, stage: 0, log: [] }; };
+      const quizSave = st => { try { localStorage.setItem(QUIZ_KEY, JSON.stringify(st)); } catch (e) {} };
+      function quizItem(k) {
+        const it = QUIZ[k], b = cache.books.find(x => x.id === it.book); if (!b) return null;
+        const text = String(b.chapters?.[it.ch]?.[it.mid] || "").trim();
+        return { ...it, b, text, first: text.split(/\s+/)[0] || "" };
+      }
+      function openQuiz() {
+        if (currentMemberId !== "chloe" || document.getElementById("quiz")) return;
+        const st = quizLoad(), prevFocus = document.activeElement;
+        const el = document.createElement("div"); el.id = "quiz"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "표지 퀴즈");
+        const scores = () => { const s = {}; memberList().forEach(m => s[m.id] = 0); st.log.forEach(x => { if (x.who && s[x.who] != null) s[x.who] += x.pts; }); return s; };
+        const draw = () => {
+          quizSave(st);
+          if (st.q >= QUIZ.length) {
+            const sc = scores(), rows = memberList().slice().sort((a, b) => sc[b.id] - sc[a.id]);
+            el.innerHTML = `<div class="qz-frame"><p class="text-[11px] font-bold tracking-[0.22em] opacity-70">BODA COVER QUIZ · 결과</p><p class="mt-6 text-center text-6xl">🏆</p><div class="mt-6 grid gap-2">${rows.map(m => `<div class="flex items-center justify-between rounded-2xl bg-white/10 px-4 py-3 text-lg font-extrabold"><span>${escapeHtml(m.display_name)}</span><span>${sc[m.id]}점</span></div>`).join("")}</div><div class="mt-8 grid grid-cols-2 gap-2"><button type="button" class="qz-btn ghost" data-qz="reset">처음부터</button><button type="button" class="qz-btn" data-qz="close">닫기</button></div></div>`;
+            recapConfetti(); return;
+          }
+          const it = quizItem(st.q); if (!it) { st.q++; st.stage = 0; return draw(); }
+          const s = st.stage, z = s === 1 ? 5 : s === 2 ? (it.z2 || 2.2) : 1, blur = s === 1 ? 3 : s === 2 ? 1.2 : 0;
+          const showCover = s >= 1 && it.b.coverUrl;
+          const cover = showCover ? `<div class="qz-cover"><img src="${escapeHtml(it.b.coverUrl)}" alt="" style="transform-origin:${it.crop[0]}% ${it.crop[1]}%;transform:scale(${s >= 4 ? 1 : z});filter:blur(${s >= 4 ? 0 : blur}px)"></div>` : "";
+          const hint = s >= 3 && s < 4 && it.first ? `<p class="mt-5 text-center text-lg">첫 단어 · <b class="rounded-lg bg-white/15 px-2 py-1">${escapeHtml(it.first)}</b> …</p>` : "";
+          const answer = s >= 4 ? `<div class="mt-5 rounded-2xl bg-white/10 p-4"><p class="text-xl font-black">《${escapeHtml(it.b.title)}》</p><p class="mt-2 text-sm leading-relaxed opacity-90">“${escapeHtml(it.text)}”</p><p class="mt-2 text-xs opacity-70">${escapeHtml(memberNameById(it.mid))}님이 고른 Chapter ${it.ch} 문장</p></div>` : "";
+          const pts = QUIZ_PTS[Math.min(s, 4)];
+          const who = s >= 4 ? "" : `<p class="mt-6 text-center text-xs opacity-70">맞힌 사람을 누르면 ${pts}점 · 정답이 열려요</p><div class="mt-2 grid grid-cols-3 gap-2">${memberList().map(m => `<button type="button" class="qz-who" data-qz-who="${m.id}">${escapeHtml(m.display_name)}</button>`).join("")}</div>`;
+          const ctl = s >= 4 ? `<button type="button" class="qz-btn w-full" data-qz="next">${st.q + 1 < QUIZ.length ? "다음 문제 →" : "결과 보기 🏆"}</button>`
+            : `<div class="grid grid-cols-2 gap-2"><button type="button" class="qz-btn ghost" data-qz="hint">${s < 3 ? "힌트 더 보기" : "힌트 없음"}</button><button type="button" class="qz-btn ghost" data-qz="reveal">정답 보기</button></div>`;
+          const sc = scores();
+          el.innerHTML = `<div class="qz-frame"><div class="flex items-center justify-between"><p class="text-[11px] font-bold tracking-[0.22em] opacity-70">COVER QUIZ · ${st.q + 1}/${QUIZ.length}</p><button type="button" class="qz-btn ghost !px-3 !py-1.5" data-qz="close" aria-label="닫기">×</button></div><p class="mt-2 text-center text-sm font-bold opacity-85">어느 책의 문장일까요?</p><p class="qz-emoji">${escapeHtml(it.emoji)}</p>${cover}${hint}${answer}${who}<div class="mt-4">${ctl}</div><p class="mt-5 text-center text-[11px] opacity-60">${memberList().map(m => `${escapeHtml(m.display_name)} ${sc[m.id]}`).join(" · ")}</p></div>`;
+        };
+        const close = () => { el.remove(); document.removeEventListener("keydown", key, true); document.body.style.overflow = ""; try { prevFocus?.focus?.(); } catch (e) {} };
+        const key = e => { if (e.key === "Escape") { e.preventDefault(); close(); } };
+        el.addEventListener("click", async e => {
+          const w = e.target.closest("[data-qz-who]");
+          if (w) { st.log = st.log.filter(x => x.q !== st.q); st.log.push({ q: st.q, who: w.dataset.qzWho, pts: QUIZ_PTS[Math.min(st.stage, 4)] }); st.stage = 4; draw(); return; }
+          const b = e.target.closest("[data-qz]"); if (!b) return;
+          const a = b.dataset.qz;
+          if (a === "close") close();
+          else if (a === "hint") { if (st.stage < 3) { st.stage++; if (st.stage === 1 && !quizItem(st.q)?.b.coverUrl) st.stage = 3; } draw(); }
+          else if (a === "reveal") { st.log = st.log.filter(x => x.q !== st.q); st.log.push({ q: st.q, who: "", pts: 0 }); st.stage = 4; draw(); }
+          else if (a === "next") { st.q++; st.stage = 0; draw(); }
+          else if (a === "reset") { if (await appConfirm("점수와 진행을 처음으로 되돌릴까요?", { ok: "처음부터", danger: false })) { st.q = 0; st.stage = 0; st.log = []; draw(); } }
+        });
+        document.addEventListener("keydown", key, true);
+        document.body.style.overflow = "hidden";
+        document.body.appendChild(el); draw();
+      }
+      window.openQuiz = openQuiz;
+      function renderQuizAdmin() {
+        if (currentMemberId !== "chloe" || Date.now() > RECAP_END.getTime()) return "";
+        const st = quizLoad(), done = st.q >= QUIZ.length;
+        return `<section class="mb-6 flex items-center justify-between gap-3 rounded-2xl border border-gold/30 bg-gold/5 p-4 shadow-sm"><div class="min-w-0"><h3 class="text-sm font-extrabold text-deep">🎯 표지 퀴즈 <span class="ml-1 text-xs font-medium text-deep/50">관리자만 보여요</span></h3><p class="mt-1 text-xs text-deep/55">${done ? "퀴즈를 마쳤어요 · 다시 열면 결과가 보여요" : st.q || st.stage ? `${st.q + 1}번 문제부터 이어서` : `${QUIZ.length}문제 · 송년회 오프닝용`}</p></div><button type="button" class="btn-primary shrink-0 !px-3 !py-1.5 !text-xs" onclick="openQuiz()">${st.q || st.stage ? "이어서" : "시작"}</button></section>`;
+      }
+
       // ── 보다 어워즈(12-08, 미라님 "상을 배지처럼 · 현장 시상") ── sql/awards.sql
       // 상은 SQL 로 넣고, 송년회에서 chloe 가 관리자 카드의 「시상」을 누르면 revealed_at 이 찍힌다.
       // 그 순간 realtime 으로 모두의 화면에 축하 창이 뜨고, 이후 이름 옆에 배지(이모지)가 붙는다.
@@ -1732,12 +1812,14 @@
       const recapIsOpen = () => Date.now() >= RECAP_OPEN.getTime();
       const recapCanPreview = () => currentMemberId === "chloe";
       function inRecapYear(t) { return !!t && dayjs(t).year() === RECAP_YEAR; }
+      // 초기 데이터에 '-' 같은 자리표시가 문장 칸에 들어 있다(b1·b2). 글자가 하나도 없으면 문장으로 세지 않는다
+      const isRealSentence = v => /[A-Za-z가-힣]/.test(String(v || ""));
       function computeRecap(me) {
         const topOf = cnt => Object.entries(cnt).sort((a, b) => b[1] - a[1])[0] || null;
-        const books = cache.books.filter(b => bookYear(b) === RECAP_YEAR && Object.values(b.chapters || {}).some(ch => Object.values(ch || {}).some(v => String(v || "").trim())));
+        const books = cache.books.filter(b => bookYear(b) === RECAP_YEAR && Object.values(b.chapters || {}).some(ch => Object.values(ch || {}).some(isRealSentence)));
         let sentences = 0, clubSentences = 0; const perBook = {};
         books.forEach(b => { for (let c = 1; c <= b.totalChapters; c++) memberList().forEach(m => {
-          if (!String(b.chapters[c]?.[m.id] || "").trim()) return;
+          if (!isRealSentence(b.chapters[c]?.[m.id])) return;
           clubSentences++; if (m.id === me) { sentences++; perBook[b.id] = (perBook[b.id] || 0) + 1; }
         }); });
         const myBooks = books.filter(b => perBook[b.id]);
@@ -2040,6 +2122,7 @@
           ${renderNewsCard()}
           ${renderRecapCard()}
           ${renderAwardsAdmin()}
+          ${renderQuizAdmin()}
           ${renderAdventCard()}
           <section class="paper-panel rounded-2xl border border-white/10 p-5 shadow-lg mb-6 bg-gradient-to-br from-white to-gray-50">
             <h3 class="text-lg font-extrabold text-deep mb-4">📖 오늘의 읽기</h3>
