@@ -1636,15 +1636,18 @@
       // 송년회 진행용. chloe 폰 한 대로 진행하고 셋이 소리 내서 맞힌다. DB 에 쓰지 않는다(진행 상태는 이 기기에만).
       // 공개 저장소라 문장 원문은 넣지 않는다 — 책·챕터·회원 위치만 두고 문장은 이미 불러온 books 에서 읽는다(12월 달력과 같은 방식).
       // crop: 표지에서 확대할 지점(%). z2: 2단계 확대 배율(기본 2.2 — 제목 글자가 큰 표지는 3으로 좁힌다). 제목 글자를 피해 그림의 특징적인 부분으로 골랐다. 단계: 0 이모지 · 1 조각(5배·흐림) · 2 넓은 조각(2.2배) · 3 첫 단어 · 4 정답
+      // 12-08 미라님 "나도 맞히고 싶다" → 처음 초안(정답표를 채팅에 보여 줌)을 버리고 Claude 가 문장·이모지·순서를 새로 짜 검수했다.
+      // 미라님만 고른 문장밖에 없는 b1·b2 는 뺐다(한 사람만 바로 아는 문제가 된다). 대신 문장이 많은 b3·b6 에서 한 문제씩 더.
+      // all3: 셋이 같은 문장을 고른 챕터 — 정답 화면에 "셋 모두 고른 문장"으로 보여 준다(몸풀기 문제)
       const QUIZ = [
-        { book: "b1", ch: 1, mid: "chloe", emoji: "🌪️🙅🎮 → 🗣️✍️✅", crop: [8, 6], z2: 3 },
-        { book: "b2", ch: 1, mid: "chloe", emoji: "👵🕯️⛓️ → 🧶🕊️", crop: [48, 56] },
-        { book: "b3", ch: 2, mid: "mary",  emoji: "🎲🎲🎲 → 📣", crop: [62, 46] },
-        { book: "b4", ch: 7, mid: "chad",  emoji: "😞🏳️ → 📅🔜", crop: [50, 52] },
-        { book: "b5", ch: 6, mid: "chad",  emoji: "💃🚫📅 = 🗑️", crop: [34, 14] },
-        { book: "b6", ch: 3, mid: "mary",  emoji: "👩👩👵💬💬 → 😴🍯", crop: [86, 12] },
-        { book: "b7", ch: 6, mid: "mary",  emoji: "😈🥊😈😈", crop: [50, 46] },
-        { book: "b8", ch: 2, mid: "chad",  emoji: "👖🗒️🙏🤏", crop: [86, 52] },
+        { book: "b6", ch: 7, mid: "chad",  emoji: "⏱️ … 😣😣😣 → 📏", crop: [30, 12], all3: true },
+        { book: "b3", ch: 2, mid: "chloe", emoji: "👩📕🚶‍♀️ = 🎩🦯", crop: [62, 46] },
+        { book: "b8", ch: 1, mid: "mary",  emoji: "😬🎭🎬 → 🙇‍♀️🚪", crop: [86, 52] },
+        { book: "b5", ch: 1, mid: "chloe", emoji: "🚶 → 🏃 → 🕊️", crop: [34, 14] },
+        { book: "b4", ch: 2, mid: "chad",  emoji: "⏳🛋️ → 🔜❌", crop: [50, 52] },
+        { book: "b7", ch: 9, mid: "mary",  emoji: "🌀🧩🔚 → 🗽🎈", crop: [50, 46] },
+        { book: "b3", ch: 1, mid: "chad",  emoji: "☝️🌱 ❌⚖️ ❌✏️", crop: [35, 62] },
+        { book: "b6", ch: 6, mid: "mary",  emoji: "🏚️🙈 ❤️ = 👑", crop: [86, 12] },
       ];
       const QUIZ_PTS = [4, 3, 2, 1, 0], QUIZ_KEY = "coverQuiz2026";
       const quizLoad = () => { try { const v = JSON.parse(localStorage.getItem(QUIZ_KEY) || "null"); if (v && Array.isArray(v.log)) return v; } catch (e) {} return { q: 0, stage: 0, log: [] }; };
@@ -1671,7 +1674,7 @@
           const showCover = s >= 1 && it.b.coverUrl;
           const cover = showCover ? `<div class="qz-cover"><img src="${escapeHtml(it.b.coverUrl)}" alt="" style="transform-origin:${it.crop[0]}% ${it.crop[1]}%;transform:scale(${s >= 4 ? 1 : z});filter:blur(${s >= 4 ? 0 : blur}px)"></div>` : "";
           const hint = s >= 3 && s < 4 && it.first ? `<p class="mt-5 text-center text-lg">첫 단어 · <b class="rounded-lg bg-white/15 px-2 py-1">${escapeHtml(it.first)}</b> …</p>` : "";
-          const answer = s >= 4 ? `<div class="mt-5 rounded-2xl bg-white/10 p-4"><p class="text-xl font-black">《${escapeHtml(it.b.title)}》</p><p class="mt-2 text-sm leading-relaxed opacity-90">“${escapeHtml(it.text)}”</p><p class="mt-2 text-xs opacity-70">${escapeHtml(memberNameById(it.mid))}님이 고른 Chapter ${it.ch} 문장</p></div>` : "";
+          const answer = s >= 4 ? `<div class="mt-5 rounded-2xl bg-white/10 p-4"><p class="text-xl font-black">《${escapeHtml(it.b.title)}》</p><p class="mt-2 text-sm leading-relaxed opacity-90">“${escapeHtml(it.text)}”</p><p class="mt-2 text-xs opacity-70">${it.all3 ? "셋 모두 고른" : `${escapeHtml(memberNameById(it.mid))}님이 고른`} Chapter ${it.ch} 문장${it.all3 ? " 💗" : ""}</p></div>` : "";
           const pts = QUIZ_PTS[Math.min(s, 4)];
           const who = s >= 4 ? "" : `<p class="mt-6 text-center text-xs opacity-70">맞힌 사람을 누르면 ${pts}점 · 정답이 열려요</p><div class="mt-2 grid grid-cols-3 gap-2">${memberList().map(m => `<button type="button" class="qz-who" data-qz-who="${m.id}">${escapeHtml(m.display_name)}</button>`).join("")}</div>`;
           const ctl = s >= 4 ? `<button type="button" class="qz-btn w-full" data-qz="next">${st.q + 1 < QUIZ.length ? "다음 문제 →" : "결과 보기 🏆"}</button>`
