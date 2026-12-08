@@ -268,6 +268,52 @@
       .hall-quote.is-clamped { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
       .reaction-chip { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
       @keyframes chip-pop { 40% { transform: scale(1.25); } }
+      /* 표지 퀴즈(12-08) — 송년회 진행용. 이모지 → 표지 조각(크게 확대·흐림) → 넓은 조각 → 첫 단어 → 정답 */
+      #quiz { position: fixed; inset: 0; z-index: 10002; display: flex; justify-content: center; background: #0d0d1a; color: #fff; }
+      #quiz .qz-frame { position: relative; width: 100%; max-width: 480px; height: 100%; overflow-y: auto; padding: 18px 20px 28px; background: linear-gradient(160deg,#2d3436,#1a1a2e); }
+      #quiz .qz-cover { position: relative; width: 62%; max-width: 240px; aspect-ratio: 2 / 3; margin: 14px auto 0; border-radius: 12px; overflow: hidden; background: rgba(255,255,255,.08); box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+      #quiz .qz-cover img { width: 100%; height: 100%; object-fit: cover; transition: transform .7s ease, filter .7s ease; }
+      #quiz .qz-emoji { font-size: 38px; line-height: 1.35; text-align: center; letter-spacing: 2px; margin-top: 18px; word-break: keep-all; }
+      #quiz .qz-btn { border-radius: 999px; padding: 11px 16px; font-weight: 800; font-size: 14px; background: #fff; color: #1a1a2e; }
+      #quiz .qz-btn.ghost { background: rgba(255,255,255,.14); color: #fff; }
+      #quiz .qz-who { border-radius: 14px; padding: 10px 6px; font-weight: 800; font-size: 14px; background: rgba(255,255,255,.12); color: #fff; }
+      /* 보다 어워즈 배지(12-08) — 이름 옆 이모지. 누르면 상 이름·이유 */
+      .award-badge { display: inline-flex; align-items: center; margin-left: 3px; padding: 0 2px; font-size: 0.95em; line-height: 1; vertical-align: baseline; background: none; border: 0; cursor: pointer; }
+      #party-pop .pp-list { max-height: 52vh; overflow-y: auto; margin-top: 14px; text-align: left; -webkit-overflow-scrolling: touch; }
+      #party-pop .pp-q { margin-top: 8px; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.12); font-size: 14px; line-height: 1.6; }
+      #party-pop .pp-q.star { background: rgba(253,203,110,.28); }
+      .party-step.now { border-color: rgba(108,92,231,.55); box-shadow: 0 0 0 2px rgba(108,92,231,.18); }
+      #award-show, #party-pop { position: fixed; inset: 0; z-index: 10002; display: flex; align-items: center; justify-content: center; padding: 1.25rem; background: rgba(13,13,26,.72); }
+      #award-show .aw-card, #party-pop .aw-card { width: 100%; max-width: 360px; border-radius: 24px; padding: 28px 22px 20px; text-align: center; color: #fff; background: linear-gradient(160deg,#6c5ce7,#1a1a2e); box-shadow: 0 20px 50px rgba(0,0,0,.35); animation: rc-in .45s ease both; }
+      #award-show .aw-emoji, #party-pop .aw-emoji { font-size: 76px; line-height: 1; margin: 10px 0 8px; animation: rc-pop .6s ease both; }
+      /* 연말 리캡(12-08) — 멤버별 스토리 카드. 화면 오른쪽 탭=다음, 왼쪽 탭=이전 */
+      #recap { position: fixed; inset: 0; z-index: 10002; display: flex; justify-content: center; background: #0d0d1a; color: #fff; -webkit-user-select: none; user-select: none; }
+      #recap .rc-frame { position: relative; width: 100%; max-width: 480px; height: 100%; overflow: hidden; }
+      #recap .rc-bars { position: absolute; top: 10px; left: 12px; right: 12px; z-index: 3; display: flex; gap: 4px; }
+      #recap .rc-bars i { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.28); }
+      #recap .rc-bars i.on { background: #fff; }
+      #recap .rc-close { position: absolute; top: 20px; right: 10px; z-index: 4; width: 40px; height: 40px; border-radius: 999px; font-size: 22px; line-height: 40px; text-align: center; color: #fff; background: rgba(0,0,0,.18); }
+      #recap .rc-sound { position: absolute; top: 20px; right: 56px; z-index: 4; width: 40px; height: 40px; border-radius: 999px; font-size: 18px; line-height: 40px; text-align: center; background: rgba(0,0,0,.18); }
+      #recap .rc-slide { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; padding: 64px 28px 48px; animation: rc-in .45s ease both; }
+      #recap .rc-kicker { font-size: 12px; font-weight: 800; letter-spacing: .22em; opacity: .75; }
+      #recap .rc-big { font-size: 64px; font-weight: 900; line-height: 1.05; margin: 10px 0 6px; }
+      #recap .rc-title { font-size: 26px; font-weight: 900; line-height: 1.3; margin-top: 10px; }
+      #recap .rc-sub { font-size: 15px; line-height: 1.6; opacity: .88; margin-top: 10px; }
+      #recap .rc-quote { margin-top: 18px; padding: 16px 18px; border-radius: 16px; background: rgba(255,255,255,.14); font-size: 16px; line-height: 1.65; }
+      #recap .rc-quote span { display: -webkit-box; -webkit-line-clamp: var(--lc, 7); -webkit-box-orient: vertical; overflow: hidden; }
+      #recap .rc-covers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 20px; }
+      #recap .rc-covers span { aspect-ratio: 2 / 3; border-radius: 6px; overflow: hidden; background: rgba(255,255,255,.15); display: flex; align-items: center; justify-content: center; font-size: 10px; padding: 4px; text-align: center; animation: rc-pop .5s ease both; }
+      #recap .rc-covers img { width: 100%; height: 100%; object-fit: cover; }
+      #recap .rc-rows { margin-top: 18px; display: grid; gap: 10px; }
+      #recap .rc-rows div { display: flex; justify-content: space-between; gap: 12px; padding: 12px 16px; border-radius: 14px; background: rgba(255,255,255,.12); font-size: 15px; }
+      #recap .rc-rows b { font-weight: 900; }
+      #recap .rc-emoji { font-size: 84px; line-height: 1; margin: 6px 0; animation: rc-pop .6s ease both; }
+      #recap .rc-btns { display: flex; gap: 10px; margin-top: 26px; position: relative; z-index: 5; }
+      #recap .rc-btns button { flex: 1; padding: 13px 0; border-radius: 999px; font-weight: 800; font-size: 15px; background: #fff; color: #1a1a2e; }
+      #recap .rc-btns button.ghost { background: rgba(255,255,255,.16); color: #fff; }
+      @keyframes rc-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+      @keyframes rc-pop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+      @media (prefers-reduced-motion: reduce) { #recap .rc-slide, #recap .rc-covers span, #recap .rc-emoji { animation: none; } }
       @media (prefers-reduced-motion: reduce) {
         .confetti-piece, .reaction-float, .cover-fly { display: none; }
         .reaction-chip.chip-pop { animation: none; }
@@ -378,7 +424,7 @@
         refreshAdminAuth().finally(() => {
           loadMembers().then(() => {
             refreshFromDb().then(() => {
-              Promise.all([loadDailyReadings(), loadAllMeetingData(), loadCandidates(), adventSync(), loadTalks()]).then(() => {
+              Promise.all([loadDailyReadings(), loadAllMeetingData(), loadCandidates(), adventSync(), loadTalks(), loadAwards(), loadParty()]).then(() => {
                 subscribeRealtime(); renderApp();
               });
             });
@@ -1020,7 +1066,7 @@
           }).join('');
           return `<div class="daily-reading-item p-4 bg-deep/5 rounded-lg" data-reading-id="${r.id}">
             <div class="flex items-start justify-between mb-2">
-              <div class="flex items-center gap-2"><span class="text-sm font-medium text-deep">${escapeHtml(name)}</span><span class="text-xs text-deep/45">${formatTime(r.created_at)}</span><span class="text-xs text-deep/30">${formatTimeAgo(r.created_at)}</span></div>
+              <div class="flex items-center gap-2"><span class="text-sm font-medium text-deep">${escapeHtml(name)}${badgeHtml(r.member_id)}</span><span class="text-xs text-deep/45">${formatTime(r.created_at)}</span><span class="text-xs text-deep/30">${formatTimeAgo(r.created_at)}</span></div>
               ${isOwner?`<div class="flex gap-1"><button class="edit-btn text-xs text-deep/60 hover:text-deep px-2 py-1 hover:bg-deep/10 rounded" data-reading-id="${r.id}" data-content="${escapeHtml(r.content)}">수정</button><button class="delete-btn text-xs text-red-600 px-2 py-1 hover:bg-red-50 rounded" data-reading-id="${r.id}">삭제</button></div>`:''}
             </div>
             <div class="text-sm text-deep/85 mb-3">${escapeHtml(r.content)}</div>
@@ -1173,6 +1219,8 @@
           .on("postgres_changes",{event:"*",schema:"public",table:"reading_reactions"},scheduleDailyRefresh)
           .on("postgres_changes",{event:"*",schema:"public",table:"chapter_talks"},scheduleTalkRefresh);
         if (cmtOk) rtChannel.on("postgres_changes",{event:"*",schema:"public",table:"comments"},scheduleTalkRefresh);
+        if (awardsOk) rtChannel.on("postgres_changes",{event:"*",schema:"public",table:"awards"},scheduleAwardRefresh);
+        if (partyOk) rtChannel.on("postgres_changes",{event:"*",schema:"public",table:"party_steps"},scheduleAwardRefresh);
         rtChannel.subscribe();
       }
 
@@ -1293,7 +1341,7 @@
 
       // ── 렌더 ──
       function renderHeader() {
-        return `<header class="sticky top-0 z-20 border-b border-white/10 bg-white/80 backdrop-blur-lg shadow-sm"><div class="mx-auto flex max-w-content items-center justify-between px-4 py-4"><div data-logo><p class="leading-none text-gold"><span class="boda-logo">보다</span><span class="ml-3 text-[10px] font-medium italic text-gold/70">more than books</span></p><h1 class="font-serif text-xl font-bold text-deep">${dayjs().year()} Book Club</h1></div><div class="flex items-center gap-3"><span class="rounded-full bg-gradient-to-r from-gold to-accent px-3 py-1.5 text-[11px] font-semibold text-white shadow-md">${escapeHtml(currentMemberName)}</span><button id="btn-logout" class="btn-ghost !px-4 !py-2 !text-xs font-medium">로그아웃</button></div></div></header>`;
+        return `<header class="sticky top-0 z-20 border-b border-white/10 bg-white/80 backdrop-blur-lg shadow-sm"><div class="mx-auto flex max-w-content items-center justify-between px-4 py-4"><div data-logo><p class="leading-none text-gold"><span class="boda-logo">보다</span><span class="ml-3 text-[10px] font-medium italic text-gold/70">more than books</span></p><h1 class="font-serif text-xl font-bold text-deep">${dayjs().year()} Book Club</h1></div><div class="flex items-center gap-3"><span class="rounded-full bg-gradient-to-r from-gold to-accent px-3 py-1.5 text-[11px] font-semibold text-white shadow-md">${escapeHtml(currentMemberName)}${badgeHtml(currentMemberId)}</span><button id="btn-logout" class="btn-ghost !px-4 !py-2 !text-xs font-medium">로그아웃</button></div></div></header>`;
       }
 
       // ── 12월 문장 달력(미라님 아이디어, 11-25) ──
@@ -1589,6 +1637,423 @@
         await loadCandidates(); renderApp();
       }
 
+      // ── 표지 퀴즈(12-08, 미라님 "문장을 이미지로 · 어느 책 문장인지 · 표지 특정 부분만 잘라 흐리게") ──
+      // 송년회 진행용. chloe 폰 한 대로 진행하고 셋이 소리 내서 맞힌다. DB 에 쓰지 않는다(진행 상태는 이 기기에만).
+      // 공개 저장소라 문장 원문은 넣지 않는다 — 책·챕터·회원 위치만 두고 문장은 이미 불러온 books 에서 읽는다(12월 달력과 같은 방식).
+      // crop: 표지에서 확대할 지점(%). z2: 2단계 확대 배율(기본 2.2 — 제목 글자가 큰 표지는 3으로 좁힌다). 제목 글자를 피해 그림의 특징적인 부분으로 골랐다. 단계: 0 이모지 · 1 조각(5배·흐림) · 2 넓은 조각(2.2배) · 3 첫 단어 · 4 정답
+      // 12-08 미라님 "나도 맞히고 싶다" → 처음 초안(정답표를 채팅에 보여 줌)을 버리고 Claude 가 문장·이모지·순서를 새로 짜 검수했다.
+      // 미라님만 고른 문장밖에 없는 b1·b2 는 뺐다(한 사람만 바로 아는 문제가 된다). 대신 문장이 많은 b3·b6 에서 한 문제씩 더.
+      // all3: 셋이 같은 문장을 고른 챕터 — 정답 화면에 "셋 모두 고른 문장"으로 보여 준다(몸풀기 문제)
+      const QUIZ = [
+        { book: "b6", ch: 7, mid: "chad",  emoji: "⏱️ … 😣😣😣 → 📏", crop: [30, 12], all3: true },
+        { book: "b3", ch: 2, mid: "chloe", emoji: "👩📕🚶‍♀️ = 🎩🦯", crop: [62, 46] },
+        { book: "b8", ch: 1, mid: "mary",  emoji: "😬🎭🎬 → 🙇‍♀️🚪", crop: [86, 52] },
+        { book: "b5", ch: 1, mid: "chloe", emoji: "🚶 → 🏃 → 🕊️", crop: [34, 14] },
+        { book: "b4", ch: 2, mid: "chad",  emoji: "⏳🛋️ → 🔜❌", crop: [50, 52] },
+        { book: "b7", ch: 9, mid: "mary",  emoji: "🌀🧩🔚 → 🗽🎈", crop: [50, 46] },
+        { book: "b3", ch: 1, mid: "chad",  emoji: "☝️🌱 ❌⚖️ ❌✏️", crop: [35, 62] },
+        { book: "b6", ch: 6, mid: "mary",  emoji: "🏚️🙈 ❤️ = 👑", crop: [86, 12] },
+      ];
+      const QUIZ_PTS = [4, 3, 2, 1, 0], QUIZ_KEY = "coverQuiz2026";
+      const quizLoad = () => { try { const v = JSON.parse(localStorage.getItem(QUIZ_KEY) || "null"); if (v && Array.isArray(v.log)) return v; } catch (e) {} return { q: 0, stage: 0, log: [] }; };
+      const quizSave = st => { try { localStorage.setItem(QUIZ_KEY, JSON.stringify(st)); } catch (e) {} };
+      function quizItem(k) {
+        const it = QUIZ[k], b = cache.books.find(x => x.id === it.book); if (!b) return null;
+        const text = String(b.chapters?.[it.ch]?.[it.mid] || "").trim();
+        return { ...it, b, text, first: text.split(/\s+/)[0] || "" };
+      }
+      function openQuiz() {
+        if (currentMemberId !== "chloe" || document.getElementById("quiz")) return;
+        const st = quizLoad(), prevFocus = document.activeElement;
+        const el = document.createElement("div"); el.id = "quiz"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "표지 퀴즈");
+        const scores = () => { const s = {}; memberList().forEach(m => s[m.id] = 0); st.log.forEach(x => { if (x.who && s[x.who] != null) s[x.who] += x.pts; }); return s; };
+        const draw = () => {
+          quizSave(st);
+          if (st.q >= QUIZ.length) {
+            const sc = scores(), rows = memberList().slice().sort((a, b) => sc[b.id] - sc[a.id]);
+            el.innerHTML = `<div class="qz-frame"><p class="text-[11px] font-bold tracking-[0.22em] opacity-70">BODA COVER QUIZ · 결과</p><p class="mt-6 text-center text-6xl">🏆</p><div class="mt-6 grid gap-2">${rows.map(m => `<div class="flex items-center justify-between rounded-2xl bg-white/10 px-4 py-3 text-lg font-extrabold"><span>${escapeHtml(m.display_name)}</span><span>${sc[m.id]}점</span></div>`).join("")}</div><div class="mt-8 grid grid-cols-2 gap-2"><button type="button" class="qz-btn ghost" data-qz="reset">처음부터</button><button type="button" class="qz-btn" data-qz="close">닫기</button></div></div>`;
+            recapConfetti(); return;
+          }
+          const it = quizItem(st.q); if (!it) { st.q++; st.stage = 0; return draw(); }
+          const s = st.stage, z = s === 1 ? 5 : s === 2 ? (it.z2 || 2.2) : 1, blur = s === 1 ? 3 : s === 2 ? 1.2 : 0;
+          const showCover = s >= 1 && it.b.coverUrl;
+          const cover = showCover ? `<div class="qz-cover"><img src="${escapeHtml(it.b.coverUrl)}" alt="" style="transform-origin:${it.crop[0]}% ${it.crop[1]}%;transform:scale(${s >= 4 ? 1 : z});filter:blur(${s >= 4 ? 0 : blur}px)"></div>` : "";
+          const hint = s >= 3 && s < 4 && it.first ? `<p class="mt-5 text-center text-lg">첫 단어 · <b class="rounded-lg bg-white/15 px-2 py-1">${escapeHtml(it.first)}</b> …</p>` : "";
+          const answer = s >= 4 ? `<div class="mt-5 rounded-2xl bg-white/10 p-4"><p class="text-xl font-black">《${escapeHtml(it.b.title)}》</p><p class="mt-2 text-sm leading-relaxed opacity-90">“${escapeHtml(it.text)}”</p><p class="mt-2 text-xs opacity-70">${it.all3 ? "셋 모두 고른" : `${escapeHtml(memberNameById(it.mid))}님이 고른`} Chapter ${it.ch} 문장${it.all3 ? " 💗" : ""}</p></div>` : "";
+          const pts = QUIZ_PTS[Math.min(s, 4)];
+          const who = s >= 4 ? "" : `<p class="mt-6 text-center text-xs opacity-70">맞힌 사람을 누르면 ${pts}점 · 정답이 열려요</p><div class="mt-2 grid grid-cols-3 gap-2">${memberList().map(m => `<button type="button" class="qz-who" data-qz-who="${m.id}">${escapeHtml(m.display_name)}</button>`).join("")}</div>`;
+          const ctl = s >= 4 ? `<button type="button" class="qz-btn w-full" data-qz="next">${st.q + 1 < QUIZ.length ? "다음 문제 →" : "결과 보기 🏆"}</button>`
+            : `<div class="grid grid-cols-2 gap-2"><button type="button" class="qz-btn ghost" data-qz="hint">${s < 3 ? "힌트 더 보기" : "힌트 없음"}</button><button type="button" class="qz-btn ghost" data-qz="reveal">정답 보기</button></div>`;
+          const sc = scores();
+          el.innerHTML = `<div class="qz-frame"><div class="flex items-center justify-between"><p class="text-[11px] font-bold tracking-[0.22em] opacity-70">COVER QUIZ · ${st.q + 1}/${QUIZ.length}</p><button type="button" class="qz-btn ghost !px-3 !py-1.5" data-qz="close" aria-label="닫기">×</button></div><p class="mt-2 text-center text-sm font-bold opacity-85">어느 책의 문장일까요?</p><p class="qz-emoji">${escapeHtml(it.emoji)}</p>${cover}${hint}${answer}${who}<div class="mt-4">${ctl}</div><p class="mt-5 text-center text-[11px] opacity-60">${memberList().map(m => `${escapeHtml(m.display_name)} ${sc[m.id]}`).join(" · ")}</p></div>`;
+        };
+        const close = () => { el.remove(); document.removeEventListener("keydown", key, true); document.body.style.overflow = ""; try { prevFocus?.focus?.(); } catch (e) {} };
+        const key = e => { if (e.key === "Escape") { e.preventDefault(); close(); } };
+        el.addEventListener("click", async e => {
+          const w = e.target.closest("[data-qz-who]");
+          if (w) { st.log = st.log.filter(x => x.q !== st.q); st.log.push({ q: st.q, who: w.dataset.qzWho, pts: QUIZ_PTS[Math.min(st.stage, 4)] }); st.stage = 4; draw(); return; }
+          const b = e.target.closest("[data-qz]"); if (!b) return;
+          const a = b.dataset.qz;
+          if (a === "close") close();
+          else if (a === "hint") { if (st.stage < 3) { st.stage++; if (st.stage === 1 && !quizItem(st.q)?.b.coverUrl) st.stage = 3; } draw(); }
+          else if (a === "reveal") { st.log = st.log.filter(x => x.q !== st.q); st.log.push({ q: st.q, who: "", pts: 0 }); st.stage = 4; draw(); }
+          else if (a === "next") { st.q++; st.stage = 0; draw(); }
+          else if (a === "reset") { if (await appConfirm("점수와 진행을 처음으로 되돌릴까요?", { ok: "처음부터", danger: false })) { st.q = 0; st.stage = 0; st.log = []; draw(); } }
+        });
+        document.addEventListener("keydown", key, true);
+        document.body.style.overflow = "hidden";
+        document.body.appendChild(el); draw();
+      }
+      window.openQuiz = openQuiz;
+      function renderQuizAdmin() {
+        if (currentMemberId !== "chloe" || Date.now() > RECAP_END.getTime()) return "";
+        const st = quizLoad(), done = st.q >= QUIZ.length;
+        return `<section class="mb-6 flex items-center justify-between gap-3 rounded-2xl border border-gold/30 bg-gold/5 p-4 shadow-sm"><div class="min-w-0"><h3 class="text-sm font-extrabold text-deep">🎯 표지 퀴즈 <span class="ml-1 text-xs font-medium text-deep/50">관리자만 보여요</span></h3><p class="mt-1 text-xs text-deep/55">${done ? "퀴즈를 마쳤어요 · 다시 열면 결과가 보여요" : st.q || st.stage ? `${st.q + 1}번 문제부터 이어서` : `${QUIZ.length}문제 · 송년회 오프닝용`}</p></div><button type="button" class="btn-primary shrink-0 !px-3 !py-1.5 !text-xs" onclick="openQuiz()">${st.q || st.stage ? "이어서" : "시작"}</button></section>`;
+      }
+
+      // ── 보다 어워즈(12-08, 미라님 "상을 배지처럼 · 현장 시상") ── sql/awards.sql
+      // 상은 SQL 로 넣고, 송년회에서 chloe 가 관리자 카드의 「시상」을 누르면 revealed_at 이 찍힌다.
+      // 그 순간 realtime 으로 모두의 화면에 축하 창이 뜨고, 이후 이름 옆에 배지(이모지)가 붙는다.
+      // 시상 전 상은 chloe 관리자 카드에만 보인다. 테이블이 없으면(awardsOk=false) 전부 숨긴다
+      let awardsCache = [], awardsOk = false, awardsAdminOpen = false;
+      // 시상 중 다시 그려져도 관리자 카드가 접히지 않게 펼침 상태를 기억한다
+      document.addEventListener("toggle", e => { if (e.target?.id === "awards-admin") awardsAdminOpen = e.target.open; }, true);
+      const AWARD_SEEN_KEY = "awardsSeen";
+      async function loadAwards() {
+        try { const r = await sb.from("awards").select("*").order("year", { ascending: false }).order("sort"); if (r.error) throw r.error; awardsCache = r.data || []; awardsOk = true; }
+        catch (e) { console.warn("어워즈를 불러오지 못했습니다", e); awardsCache = []; awardsOk = false; }
+        awardsCelebrateNew();
+      }
+      const awardsRevealed = () => awardsCache.filter(a => a.revealed_at);
+      function badgeHtml(mid) {
+        if (!awardsOk || !mid) return "";
+        const mine = awardsRevealed().filter(a => a.member_id === mid).slice(0, 3); if (!mine.length) return "";
+        return `<button type="button" class="award-badge" data-award-mid="${escapeHtml(mid)}" aria-label="${escapeHtml(mine.map(a => `${a.year} ${a.title}`).join(", "))}">${mine.map(a => escapeHtml(a.emoji)).join("")}</button>`;
+      }
+      function showAwards(list, { live = false } = {}) {
+        if (!list.length) return;
+        document.getElementById("award-show")?.remove();
+        const prev = document.activeElement, el = document.createElement("div");
+        el.id = "award-show"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "보다 어워즈");
+        el.innerHTML = `<div class="aw-card">${list.map((a, k) => `<div${k ? ' style="margin-top:22px;padding-top:18px;border-top:1px solid rgba(255,255,255,.18)"' : ""}><p class="text-[11px] font-bold tracking-[0.22em] opacity-75">🏆 ${a.year} 보다 어워즈</p><p class="aw-emoji">${escapeHtml(a.emoji)}</p><p class="text-sm font-semibold opacity-85">${escapeHtml(memberNameById(a.member_id))}님</p><p class="mt-1 text-2xl font-black">${escapeHtml(a.title)}</p>${a.reason ? `<p class="mt-3 text-sm leading-relaxed opacity-85">${escapeHtml(a.reason)}</p>` : ""}</div>`).join("")}<button type="button" class="mt-6 w-full rounded-full bg-white py-3 text-sm font-extrabold text-deep" data-aw-ok>${live ? "축하해요 👏" : "닫기"}</button></div>`;
+        const done = () => { el.remove(); document.removeEventListener("keydown", key, true); try { prev?.focus?.(); } catch (e) {} };
+        const key = e => { if (e.key === "Escape" || e.key === "Enter") { e.preventDefault(); e.stopPropagation(); done(); } };
+        el.addEventListener("click", e => { e.stopPropagation(); if (e.target === el || e.target.closest("[data-aw-ok]")) done(); });
+        document.addEventListener("keydown", key, true);
+        document.body.appendChild(el); el.querySelector("[data-aw-ok]").focus();
+        if (live) recapConfetti();
+      }
+      // 이 기기에서 아직 축하하지 않은 시상만 한 번 띄운다. 이미 본 것은 기기에 기억한다
+      function awardsCelebrateNew() {
+        if (!awardsOk || !isGatePassed || !currentMemberId) return;
+        let seen = []; try { seen = JSON.parse(localStorage.getItem(AWARD_SEEN_KEY) || "[]"); } catch (e) {}
+        const unseen = awardsRevealed().filter(a => !seen.includes(a.id));
+        // 시상 후 2주가 지난 건 축하 창 없이 본 것으로만 기억한다(새 기기에서 뒤늦게 우르르 뜨지 않게)
+        const fresh = unseen.filter(a => Date.now() - new Date(a.revealed_at).getTime() < 14 * 864e5).sort((a, b) => String(a.revealed_at).localeCompare(String(b.revealed_at)));
+        if (!unseen.length) return;
+        try { localStorage.setItem(AWARD_SEEN_KEY, JSON.stringify([...seen, ...unseen.map(a => a.id)].slice(-50))); } catch (e) {}
+        if (!fresh.length) return;
+        setTimeout(() => showAwards(fresh, { live: true }), 300);
+      }
+      let awardRtTimer = null;
+      function scheduleAwardRefresh() {
+        clearTimeout(awardRtTimer);
+        awardRtTimer = setTimeout(async () => { await Promise.all([loadAwards(), loadParty()]); if (isGatePassed && currentMemberId) renderAppKeep(); }, 200);
+      }
+      // 실시간 연결은 폰 화면이 꺼진 사이 끊길 수 있고, 끊긴 동안의 알림은 다시 오지 않는다(12-08 미라님 지적).
+      // 그래서 화면으로 돌아올 때·인터넷이 다시 붙을 때 시상 상태를 직접 다시 읽는다. 송년회 시간엔 20초마다도 확인한다
+      let awardsCheckedAt = 0;
+      async function awardsRecheck() {
+        if (!isGatePassed || !currentMemberId || document.hidden || Date.now() - awardsCheckedAt < 3000) return;
+        awardsCheckedAt = Date.now();
+        const sig = () => awardsCache.map(a => `${a.id}:${a.revealed_at || ""}`).join("|") + "#" + JSON.stringify(partyCache);
+        const before = sig(); await Promise.all([loadAwards(), loadParty()]);
+        if (sig() !== before) renderAppKeep();
+      }
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) awardsRecheck(); });
+      window.addEventListener("online", awardsRecheck);
+      window.addEventListener("pageshow", e => { if (e.persisted) awardsRecheck(); });
+      setInterval(() => { const t = Date.now(); if (t >= new Date("2026-12-22T18:00:00+09:00").getTime() && t <= new Date("2026-12-22T23:59:00+09:00").getTime()) awardsRecheck(); }, 20000);
+      async function setAwardRevealed(id, on) {
+        const a = awardsCache.find(x => x.id === id); if (!a || currentMemberId !== "chloe") return;
+        const msg = on ? `${memberNameById(a.member_id)}님께 ${a.emoji} ${a.title}을 시상할까요?\n모두의 화면에 바로 떠요.` : `${memberNameById(a.member_id)}님의 ${a.title} 시상을 취소할까요?\n배지가 사라져요.`;
+        if (!(await appConfirm(msg, { ok: on ? "시상" : "시상 취소", danger: !on }))) return;
+        if (!applied(await sb.from("awards").update({ revealed_at: on ? new Date().toISOString() : null }).eq("id", id).select())) { showToast("반영되지 않았어요. 다시 눌러 주세요"); return; }
+        await loadAwards(); renderAppKeep();
+      }
+      document.addEventListener("click", e => {
+        const g = e.target.closest("[data-award-give],[data-award-undo]");
+        if (g) { e.preventDefault(); e.stopPropagation(); setAwardRevealed(g.dataset.awardGive || g.dataset.awardUndo, !!g.dataset.awardGive); return; }
+        const b = e.target.closest("[data-award-mid]");
+        if (b) { e.preventDefault(); e.stopPropagation(); showAwards(awardsRevealed().filter(a => a.member_id === b.dataset.awardMid)); }
+      }, true);
+      function renderAwardRows() {
+        return awardsCache.filter(a => a.year === RECAP_YEAR).map((a, k) => `<li class="flex items-center justify-between gap-2 rounded-xl bg-white/80 px-3 py-2"><span class="min-w-0 text-sm text-deep"><b class="text-deep/45">${k + 1}.</b> ${escapeHtml(memberNameById(a.member_id))} · ${escapeHtml(a.emoji)} ${escapeHtml(a.title)}</span>${a.revealed_at ? `<span class="shrink-0 text-xs text-sage font-semibold">✓ 시상됨 <button type="button" class="ml-1 text-deep/40 underline" data-award-undo="${a.id}">취소</button></span>` : partyArmed() ? `<button type="button" class="btn-primary shrink-0 !px-3 !py-1.5 !text-xs" data-award-give="${a.id}">시상</button>` : `<span class="shrink-0 text-[11px] text-deep/40">당일 17시~</span>`}</li>`).join("");
+      }
+
+      // ── 송년회 진행판(12-08, 미라님 "리캡은 내가 열 때 · 액티비티를 순서대로 내가 오픈") ── sql/party.sql
+      // chloe 만 보는 카드 하나에 식순을 순서대로 놓는다. 「모두에게 열기」는 party_steps.opened_at 을 찍고,
+      // realtime 으로 모두의 화면에 바로 뜬다(놓친 폰은 화면 복귀·재연결·20초 확인으로 따라잡는다 — 어워즈와 같은 길).
+      // 사고 방지: 모두에게 가는 버튼은 12/22 17시 전엔 눌리지 않는다. 테이블을 못 읽으면 리캡은 20시 자동 공개로 돌아간다
+      const PARTY_ARM = new Date("2026-12-22T17:00:00+09:00"), PARTY_SEEN_KEY = "partySeen", PARTY_DONE_KEY = "partyDone2026";
+      let partyCache = {}, partyOk = false, partyAdminOpen = true;
+      document.addEventListener("toggle", e => { if (e.target?.id === "party-admin") partyAdminOpen = e.target.open; }, true);
+      const partyArmed = () => Date.now() >= PARTY_ARM.getTime();
+      const partyOpenAt = k => partyCache[`${RECAP_YEAR}-${k}`] || null;
+      async function loadParty() {
+        try { const r = await sb.from("party_steps").select("id,opened_at"); if (r.error) throw r.error; partyCache = Object.fromEntries((r.data || []).map(x => [x.id, x.opened_at])); partyOk = true; }
+        catch (e) { console.warn("진행판을 불러오지 못했습니다", e); partyCache = {}; partyOk = false; }
+        partyCelebrateNew();
+      }
+      // 내 문장 목록(낭독용). 올해의 문장으로 뽑힌 건 위에 ⭐ 로
+      function myReadAloud(me) {
+        const out = [];
+        cache.books.filter(b => bookYear(b) === RECAP_YEAR).forEach(b => {
+          const pick = b.final_sentence_member_id === me && b.final_sentence_text ? String(b.final_sentence_text).trim() : "";
+          if (pick) out.push({ star: true, book: b.title, text: pick });
+          for (let c = 1; c <= b.totalChapters; c++) { const v = b.chapters?.[c]?.[me]; if (isRealSentence(v) && String(v).trim() !== pick) out.push({ star: false, book: b.title, text: String(v).trim() }); }
+        });
+        return out.sort((x, y) => (y.star - x.star));
+      }
+      function partyPop(html) {
+        document.getElementById("party-pop")?.remove();
+        const prev = document.activeElement, el = document.createElement("div");
+        el.id = "party-pop"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true");
+        el.innerHTML = `<div class="aw-card">${html}</div>`;
+        const done = () => { el.remove(); document.removeEventListener("keydown", key, true); try { prev?.focus?.(); } catch (e) {} };
+        const key = e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(); } };
+        el.addEventListener("click", e => {
+          e.stopPropagation();
+          if (e.target.closest("[data-pp-recap]")) { done(); openRecap(); return; }
+          if (e.target === el || e.target.closest("[data-pp-ok]")) done();
+        });
+        document.addEventListener("keydown", key, true);
+        document.body.appendChild(el); el.querySelector("button")?.focus();
+      }
+      function showRecapArrived() {
+        partyPop(`<p class="text-[11px] font-bold tracking-[0.22em] opacity-75">${RECAP_YEAR} RECAP</p><p class="aw-emoji">🎁</p><p class="text-2xl font-black">리캡이 도착했어요</p><p class="mt-3 text-sm leading-relaxed opacity-85">올해 '보다'에 남긴 기록으로 만든<br>${escapeHtml(currentMemberName)}님만의 리캡이에요. 소리를 켜 주세요 🔊</p><button type="button" class="mt-6 w-full rounded-full bg-white py-3 text-sm font-extrabold text-deep" data-pp-recap>열어 보기</button><button type="button" class="mt-2 w-full py-2 text-xs opacity-70" data-pp-ok>나중에</button>`);
+        recapConfetti();
+      }
+      function showReadAloud() {
+        const list = myReadAloud(currentMemberId);
+        partyPop(`<p class="text-[11px] font-bold tracking-[0.22em] opacity-75">📖 문장 낭독</p><p class="mt-2 text-xl font-black">내 문장 중 하나를 골라<br>소리 내어 읽어 주세요</p><p class="mt-2 text-xs opacity-75">고른 이유도 한마디 곁들여 주세요${list.some(x => x.star) ? " · ⭐ 는 올해의 문장" : ""}</p>${list.length ? `<div class="pp-list">${list.map(x => `<div class="pp-q${x.star ? " star" : ""}">${x.star ? "⭐ " : ""}${escapeHtml(x.text)}<div class="mt-1 text-[11px] opacity-60">《${escapeHtml(x.book)}》</div></div>`).join("")}</div>` : `<p class="mt-4 text-sm opacity-85">올해 남긴 문장이 없어요.<br>리캡을 보며 마음에 남은 한 줄을 골라 주세요.</p>`}<button type="button" class="mt-5 w-full rounded-full bg-white py-3 text-sm font-extrabold text-deep" data-pp-ok>닫기</button>`);
+      }
+      window.showReadAloud = showReadAloud;
+      // 이 기기에서 아직 못 본 '열림'만 한 번 띄운다. 다시 열면(시각이 바뀌면) 또 뜬다. 6시간 지난 건 조용히 넘긴다
+      function partyCelebrateNew() {
+        if (!partyOk || !isGatePassed || !currentMemberId) return;
+        let seen = []; try { seen = JSON.parse(localStorage.getItem(PARTY_SEEN_KEY) || "[]"); } catch (e) {}
+        const fresh = ["recap", "reading"].map(k => ({ k, at: partyOpenAt(k) })).filter(x => x.at && !seen.includes(`${x.k}@${x.at}`));
+        if (!fresh.length) return;
+        try { localStorage.setItem(PARTY_SEEN_KEY, JSON.stringify([...seen, ...fresh.map(x => `${x.k}@${x.at}`)].slice(-20))); } catch (e) {}
+        const last = fresh.filter(x => Date.now() - new Date(x.at).getTime() < 6 * 36e5).sort((a, b) => String(a.at).localeCompare(String(b.at))).pop();
+        if (!last) return;
+        setTimeout(() => { if (document.getElementById("recap")) return; last.k === "recap" ? showRecapArrived() : showReadAloud(); }, 300);
+      }
+      async function setPartyStep(k, on) {
+        if (currentMemberId !== "chloe" || !partyOk) return;
+        if (on && !partyArmed()) { showToast("12/22(화) 17시부터 열 수 있어요"); return; }
+        const name = { recap: "🎁 리캡", reading: "📖 문장 낭독" }[k];
+        const msg = on ? `${name}을 모두에게 열까요?\n누르는 순간 모두의 화면에 떠요.` : `${name}을 닫을까요?\n다시 열면 모두의 화면에 또 떠요.`;
+        if (!(await appConfirm(msg, { ok: on ? "모두에게 열기" : "닫기", danger: !on }))) return;
+        if (!applied(await sb.from("party_steps").update({ opened_at: on ? new Date().toISOString() : null }).eq("id", `${RECAP_YEAR}-${k}`).select())) { showToast("반영되지 않았어요. 다시 눌러 주세요"); return; }
+        await loadParty(); if (!on) recapShownLive = false; renderAppKeep();
+      }
+      function partyDoneGet() { try { return JSON.parse(localStorage.getItem(PARTY_DONE_KEY) || "{}"); } catch (e) { return {}; } }
+      document.addEventListener("click", e => {
+        const b = e.target.closest("[data-party-open],[data-party-close],[data-party-done]");
+        if (!b) return;
+        e.preventDefault(); e.stopPropagation();
+        if (b.dataset.partyDone) { const d = partyDoneGet(); d[b.dataset.partyDone] = !d[b.dataset.partyDone]; try { localStorage.setItem(PARTY_DONE_KEY, JSON.stringify(d)); } catch (x) {} renderAppKeep(); return; }
+        setPartyStep(b.dataset.partyOpen || b.dataset.partyClose, !!b.dataset.partyOpen);
+      }, true);
+      function renderPartyAdmin() {
+        if (currentMemberId !== "chloe" || Date.now() > RECAP_END.getTime()) return "";
+        const st = quizLoad(), quizDone = st.q >= QUIZ.length, aw = awardsCache.filter(a => a.year === RECAP_YEAR), awLeft = aw.filter(a => !a.revealed_at).length, dn = partyDoneGet();
+        const armed = partyArmed(), lockNote = `<span class="shrink-0 text-[11px] text-deep/40">당일 17시~</span>`;
+        const openBtn = k => !partyOk ? `<span class="shrink-0 text-[11px] text-deep/40">${k === "recap" ? "20시 자동 공개" : "연결 안 됨"}</span>`
+          : partyOpenAt(k) ? `<span class="shrink-0 text-xs text-sage font-semibold">✓ 열림 <button type="button" class="ml-1 text-deep/40 underline" data-party-close="${k}">닫기</button></span>`
+          : armed ? `<button type="button" class="btn-primary shrink-0 !px-3 !py-1.5 !text-xs" data-party-open="${k}">모두에게 열기</button>` : lockNote;
+        const doneBtn = k => `<button type="button" class="${dn[k] ? "text-xs text-sage font-semibold" : "btn-ghost !px-3 !py-1.5 !text-xs"} shrink-0" data-party-done="${k}">${dn[k] ? "✓ 끝냄" : "끝냄"}</button>`;
+        const steps = [
+          { k: "quiz", t: "🎯 표지 퀴즈", d: "내 폰으로 진행해요 · 다른 화면엔 안 떠요", done: quizDone,
+            act: `<button type="button" class="${quizDone ? "btn-ghost" : "btn-primary"} shrink-0 !px-3 !py-1.5 !text-xs" onclick="openQuiz()">${quizDone ? "결과" : st.q || st.stage ? `${st.q + 1}번부터` : "시작"}</button>` },
+          { k: "recap", t: "🎁 리캡 오픈", d: "모두의 화면에 「리캡이 도착했어요」 창이 떠요 · 음악이 나와요", done: partyOk ? !!partyOpenAt("recap") : recapIsOpen(), act: openBtn("recap"),
+            extra: `<button type="button" class="text-[11px] text-deep/45 underline" onclick="openRecap()">내 리캡 미리 보기</button>` },
+          { k: "reading", t: "📖 문장 낭독", d: "각자 폰에 자기 문장 목록이 떠요 · 하나씩 골라 읽기", done: !!partyOpenAt("reading"), act: openBtn("reading"),
+            extra: `<button type="button" class="text-[11px] text-deep/45 underline" onclick="showReadAloud()">내 목록 미리 보기</button>` },
+          ...(awardsOk && aw.length ? [{ k: "awards", t: "🏆 보다 어워즈", d: "한 명씩 눌러 주세요 · 누르는 순간 모두의 화면에 축하 창", done: !awLeft, act: `<span class="shrink-0 text-[11px] text-deep/45">${awLeft ? `남은 ${awLeft}` : "완료"}</span>`, sub: `<ul class="mt-2 grid gap-1.5">${renderAwardRows()}</ul>` }] : []),
+          { k: "book", t: "📚 2027 첫 책", d: "다음 책 이야기 · 끝나면 체크", done: !!dn.book, act: doneBtn("book") },
+        ];
+        const now = steps.findIndex(x => !x.done), left = steps.filter(x => !x.done).length;
+        const li = steps.map((x, i) => `<li class="party-step rounded-xl border border-deep/10 bg-white/85 px-3 py-2.5${i === now ? " now" : ""}"><div class="flex items-center justify-between gap-2"><div class="min-w-0"><p class="text-sm font-bold text-deep${x.done ? " opacity-50" : ""}"><span class="text-deep/40">${i + 1}.</span> ${x.t}${i === now ? ` <span class="ml-1 rounded-full bg-[#6c5ce7] px-1.5 py-0.5 text-[10px] font-bold text-white">지금</span>` : ""}</p><p class="mt-0.5 text-[11px] text-deep/50">${x.d}</p></div>${x.act}</div>${x.sub || ""}${x.extra && !x.done ? `<div class="mt-1">${x.extra}</div>` : ""}</li>`).join("");
+        return `<details id="party-admin" class="mb-6 rounded-2xl border border-gold/30 bg-gold/5 p-4 shadow-sm"${partyAdminOpen ? " open" : ""}><summary class="cursor-pointer text-sm font-extrabold text-deep">🎄 송년회 진행판 <span class="ml-1 text-xs font-medium text-deep/50">관리자만 보여요 · ${left ? `남은 순서 ${left}` : "모두 끝"}</span></summary><p class="mt-2 mb-3 text-xs text-deep/55">${armed ? "위에서부터 하나씩 열어 주세요. 순서를 바꿔도 돼요." : "모두에게 가는 버튼은 12/22(화) 17시부터 눌려요. 그 전엔 미리 보기만 돼요."}</p><ol class="grid gap-2">${li}</ol></details>`;
+      }
+      function renderAwardsAdmin() {
+        if (!awardsOk || currentMemberId !== "chloe") return "";
+        const rows = awardsCache.filter(a => a.year === RECAP_YEAR); if (!rows.length) return "";
+        const pending = rows.filter(a => !a.revealed_at).length;
+        if (!pending && Date.now() > new Date("2026-12-23T06:00:00+09:00").getTime()) return "";
+        const li = rows.map((a, k) => `<li class="flex items-center justify-between gap-2 rounded-xl bg-white/80 px-3 py-2.5"><span class="min-w-0 text-sm text-deep"><b class="text-deep/45">${k + 1}.</b> ${escapeHtml(memberNameById(a.member_id))} · ${escapeHtml(a.emoji)} ${escapeHtml(a.title)}</span>${a.revealed_at ? `<span class="shrink-0 text-xs text-sage font-semibold">✓ 시상됨 <button type="button" class="ml-1 text-deep/40 underline" data-award-undo="${a.id}">취소</button></span>` : `<button type="button" class="btn-primary shrink-0 !px-3 !py-1.5 !text-xs" data-award-give="${a.id}">시상</button>`}</li>`).join("");
+        return `<details id="awards-admin" class="mb-6 rounded-2xl border border-gold/30 bg-gold/5 p-4 shadow-sm"${awardsAdminOpen ? " open" : ""}><summary class="cursor-pointer text-sm font-extrabold text-deep">🏆 보다 어워즈 <span class="ml-1 text-xs font-medium text-deep/50">관리자만 보여요 · ${pending ? `남은 시상 ${pending}` : "시상 완료"}</span></summary><p class="mt-2 mb-3 text-xs text-deep/55">순서대로 눌러 주세요. 누르는 순간 모두의 화면에 축하 창이 뜨고 이름 옆에 배지가 붙어요.</p><ul class="grid gap-2">${li}</ul></details>`;
+      }
+
+      // ── 연말 리캡(12-08, 미라님 "유튜브 뮤직 연말 결산처럼") ──
+      // 멤버마다 자기 기록으로 만든 스토리 카드. 집계는 이미 불러온 캐시만 쓴다(추가 조회·쓰기 없음).
+      // 12/22 20시, 송년 모임 도중에 깜짝 등장한다(미라님 12-08 "미리 알려주고 싶지 않아") — 그 전엔 카드 자체가 없다.
+      // 관리자(chloe)만 미리 보기 카드가 보인다. 화면을 켜 둔 채 20시가 지나도 카드가 나타나게 타이머를 건다.
+      // 3명이라 숫자를 나란히 놓으면 순위가 된다 → 남과 비교하는 문구는 쓰지 않는다(클럽 합계만 마지막에).
+      const RECAP_YEAR = 2026;
+      const RECAP_OPEN = new Date("2026-12-22T20:00:00+09:00");
+      const RECAP_END = new Date("2027-01-31T23:59:59+09:00");
+      // 배경 음악(미라님 12-08 선택): Pixabay "Lofi Coffee Shop" — alex-morgan, Pixabay Content License(상업 이용·출처 표기 불필요).
+      // 리캡을 열 때만 받는다. 내년엔 파일만 바꾸면 된다. 끈 상태는 기기에 기억한다
+      const RECAP_BGM = "assets/recap-bgm.mp3", RECAP_BGM_VOL = 0.35, RECAP_MUTE_KEY = "recapMuted";
+      const RECAP_TYPES = {
+        "💗": ["공감 요정", "남의 하루에 가장 먼저 마음을 보태는 사람"],
+        "👍": ["든든한 지지자", "어떤 이야기든 엄지부터 올려 주는 사람"],
+        "🤣": ["분위기 메이커", "웃음 포인트를 절대 놓치지 않는 사람"],
+        "😮": ["호기심 탐험가", "작은 이야기에도 눈이 반짝이는 사람"],
+        "🔥": ["열정 부스터", "읽는 사람에게 불을 붙여 주는 사람"],
+        "👏": ["박수 장인", "남의 한 걸음에 크게 박수 쳐 주는 사람"],
+        "🙏": ["감사 수집가", "고마움을 꼭 표현하는 사람"],
+        "😢": ["다정한 토닥러", "힘든 날을 먼저 알아채는 사람"],
+      };
+      const recapIsOpen = () => partyOk ? !!partyOpenAt("recap") : Date.now() >= RECAP_OPEN.getTime();
+      const recapCanPreview = () => currentMemberId === "chloe";
+      function inRecapYear(t) { return !!t && dayjs(t).year() === RECAP_YEAR; }
+      // 초기 데이터에 '-' 같은 자리표시가 문장 칸에 들어 있다(b1·b2). 글자가 하나도 없으면 문장으로 세지 않는다
+      const isRealSentence = v => /[A-Za-z가-힣]/.test(String(v || ""));
+      function computeRecap(me) {
+        const topOf = cnt => Object.entries(cnt).sort((a, b) => b[1] - a[1])[0] || null;
+        const books = cache.books.filter(b => bookYear(b) === RECAP_YEAR && Object.values(b.chapters || {}).some(ch => Object.values(ch || {}).some(isRealSentence)));
+        let sentences = 0, clubSentences = 0; const perBook = {};
+        books.forEach(b => { for (let c = 1; c <= b.totalChapters; c++) memberList().forEach(m => {
+          if (!isRealSentence(b.chapters[c]?.[m.id])) return;
+          clubSentences++; if (m.id === me) { sentences++; perBook[b.id] = (perBook[b.id] || 0) + 1; }
+        }); });
+        const myBooks = books.filter(b => perBook[b.id]);
+        const topBookE = topOf(perBook), topBook = topBookE ? { book: cache.books.find(b => b.id === topBookE[0]), n: topBookE[1] } : null;
+        const picks = books.filter(b => b.final_sentence_member_id === me && b.final_sentence_text).sort((a, b) => String(b.finalAt || "").localeCompare(String(a.finalAt || "")));
+        const readings = dailyReadingsCache.filter(r => inRecapYear(r.created_at));
+        const mine = readings.filter(r => r.member_id === me);
+        const byMonth = {}, byDow = {}, days = new Set();
+        mine.forEach(r => { const d = dayjs(r.created_at); byMonth[d.month() + 1] = (byMonth[d.month() + 1] || 0) + 1; byDow[d.day()] = (byDow[d.day()] || 0) + 1; days.add(d.format("YYYY-MM-DD")); });
+        let streak = 0; [...days].sort().forEach((d, i, a) => { let n = 1; while (days.has(dayjs(d).subtract(n, "day").format("YYYY-MM-DD"))) n++; streak = Math.max(streak, n); });
+        const given = {}, fromWho = {}; let givenN = 0, gotN = 0, clubRx = 0;
+        readings.forEach(r => (r.reading_reactions || []).forEach(x => {
+          clubRx++;
+          if (x.member_id === me) { givenN++; given[x.emoji] = (given[x.emoji] || 0) + 1; }
+          if (r.member_id === me && x.member_id !== me) { gotN++; fromWho[x.member_id] = (fromWho[x.member_id] || 0) + 1; }
+        }));
+        const events = meetingEventsCache.filter(e => eventYear(e) === RECAP_YEAR && e.meeting_date && !dayjs(e.meeting_date).isAfter(dayjs(), "day"));
+        let myPosts = 0, myPhotos = 0; const joined = new Set();
+        events.forEach(e => (meetingPostsCache[e.id] || []).forEach(p => { if (p.member_id !== me) return; myPosts++; joined.add(e.id); myPhotos += Array.isArray(p.photo_urls) ? p.photo_urls.length : 0; }));
+        return { books, myBooks, sentences, clubSentences, topBook, picks, daily: mine.length, clubDaily: readings.length, firstDaily: mine.length ? mine.map(r => r.created_at).sort()[0] : null,
+          topMonth: topOf(byMonth), topDow: topOf(byDow), streak, givenN, topEmoji: topOf(given), gotN, topFan: topOf(fromWho), clubRx,
+          meetings: events.length, joined: joined.size, myPosts, myPhotos };
+      }
+      function recapSlides(me) {
+        const R = computeRecap(me), name = escapeHtml(memberNameById(me)), slides = [];
+        const add = (bg, html) => slides.push({ bg, html });
+        add("linear-gradient(160deg,#6c5ce7,#1a1a2e)", `<p class="rc-kicker">BODA BOOK CLUB · ${RECAP_YEAR}</p><p class="rc-title" style="font-size:34px">${name}님의<br>${RECAP_YEAR} 독서 리캡</p><p class="rc-sub">올해 '보다'에 남긴 기록을 모아 봤어요.<br>화면을 톡 누르면 다음으로 넘어가요 →</p>`);
+        const covers = R.books.slice(0, 12).map((b, i) => `<span style="animation-delay:${i * .07}s">${b.coverUrl ? `<img src="${escapeHtml(b.coverUrl)}" alt="${escapeHtml(b.title)}">` : escapeHtml(b.title)}</span>`).join("");
+        add("linear-gradient(160deg,#00b894,#0b3d33)", `<p class="rc-kicker">함께 읽은 책</p><p class="rc-big">${R.books.length}권</p><p class="rc-sub">올해 셋이 함께 펼친 책이에요.${!R.myBooks.length ? "" : R.myBooks.length === R.books.length ? " 모든 책에 내 문장이 남아 있어요." : ` 그중 ${R.myBooks.length}권에 내 문장이 남아 있어요.`}</p><div class="rc-covers">${covers}</div>`);
+        if (R.sentences) add("linear-gradient(160deg,#e17055,#5a1e12)", `<p class="rc-kicker">내가 밑줄 그은 문장</p><p class="rc-big">${R.sentences}개</p>${R.topBook?.book ? `<p class="rc-sub">가장 많이 남긴 책은<br><b style="font-size:20px">《${escapeHtml(R.topBook.book.title)}》</b> · ${R.topBook.n}개</p>` : ""}`);
+        if (R.picks.length) { const p = R.picks[0]; add("linear-gradient(160deg,#fdcb6e,#8a5a00)", `<p class="rc-kicker">올해의 문장</p><p class="rc-title">내 문장이 올해의 문장으로<br><b style="font-size:40px">${R.picks.length}번</b> 뽑혔어요 🦋</p><div class="rc-rows" style="margin-top:14px">${R.picks.slice().sort((x, y) => String(x.id).localeCompare(String(y.id), undefined, { numeric: true })).map(x => `<div><span>《${escapeHtml(x.title)}》</span><b>${x.final_sentence_chapter ? `Ch ${x.final_sentence_chapter}` : ""}</b></div>`).join("")}</div><div class="rc-quote" style="--lc:${R.picks.length > 2 ? 4 : 5}"><span>“${escapeHtml(p.final_sentence_text)}”</span></div><p class="rc-sub" style="font-size:13px">${R.picks.length > 1 ? "가장 최근에 뽑힌 문장 · " : ""}《${escapeHtml(p.title)}》</p>`); }
+        if (R.daily) {
+          const dow = R.topDow ? "일월화수목금토"[+R.topDow[0]] : "";
+          add("linear-gradient(160deg,#0984e3,#0a2a4a)", `<p class="rc-kicker">오늘의 읽기</p><p class="rc-big">${R.daily}번</p><p class="rc-sub">${R.firstDaily ? `${dayjs(R.firstDaily).format("M월 D일")}에 첫 기록을 남겼어요.` : ""}</p><div class="rc-rows">${R.topMonth ? `<div><span>가장 많이 쓴 달</span><b>${R.topMonth[0]}월 · ${R.topMonth[1]}번</b></div>` : ""}${dow ? `<div><span>자주 쓴 요일</span><b>${dow}요일</b></div>` : ""}${R.streak > 1 ? `<div><span>최장 연속 기록</span><b>${R.streak}일</b></div>` : ""}</div>`);
+        }
+        if (R.givenN) {
+          const e = R.topEmoji?.[0] || "💗", t = RECAP_TYPES[e] || ["리액션 장인", "누구보다 반응이 빠른 사람"];
+          add("linear-gradient(160deg,#e84393,#4a0f2c)", `<p class="rc-kicker">나의 북클럽 캐릭터</p><p class="rc-emoji">${e}</p><p class="rc-title">${t[0]}</p><p class="rc-sub">${t[1]}.<br>올해 리액션 ${R.givenN}번, 그중 ${e}를 ${R.topEmoji?.[1] || 0}번 눌렀어요.</p>`);
+        }
+        if (R.gotN) add("linear-gradient(160deg,#a29bfe,#2d2366)", `<p class="rc-kicker">받은 마음</p><p class="rc-big">${R.gotN}개</p><p class="rc-sub">내 오늘의 읽기에 멤버들이 남긴 리액션이에요.${R.topFan ? `<br><br>가장 자주 반응해 준 멤버는<br><b style="font-size:22px">${escapeHtml(memberNameById(R.topFan[0]))}님</b> 💌` : ""}</p>`);
+        if (R.meetings) add("linear-gradient(160deg,#00cec9,#06393a)", `<p class="rc-kicker">모임</p><p class="rc-big">${R.meetings}번</p><p class="rc-sub">올해 얼굴 보고 이야기 나눈 날이에요.</p>${R.myPosts ? `<div class="rc-rows"><div><span>소감을 남긴 모임</span><b>${R.joined}번</b></div>${R.myPhotos ? `<div><span>올린 사진</span><b>${R.myPhotos}장</b></div>` : ""}</div>` : ""}`);
+        add("linear-gradient(160deg,#1a1a2e,#6c5ce7)", `<p class="rc-kicker">우리 '보다'의 ${RECAP_YEAR}</p><div class="rc-rows"><div><span>함께 읽은 책</span><b>${R.books.length}권</b></div><div><span>모은 문장</span><b>${R.clubSentences}개</b></div><div><span>오늘의 읽기</span><b>${R.clubDaily}번</b></div><div><span>주고받은 리액션</span><b>${R.clubRx}번</b></div>${R.meetings ? `<div><span>모임</span><b>${R.meetings}번</b></div>` : ""}</div><p class="rc-title" style="font-size:22px">${RECAP_YEAR + 1}년에도 같이 읽어요 📚</p><div class="rc-btns"><button type="button" class="ghost" data-rc="again">처음부터</button><button type="button" data-rc="close">닫기</button></div>`);
+        return slides;
+      }
+      function recapConfetti() {
+        const glyphs = ["📚", "✨", "💗", "🔖", "🎉"];
+        for (let i = 0; i < 30; i++) {
+          const p = document.createElement("span"); p.className = "confetti-piece"; p.textContent = glyphs[i % glyphs.length];
+          p.style.left = (Math.random() * 100) + "vw"; p.style.fontSize = (14 + Math.random() * 14) + "px"; p.style.zIndex = "10003";
+          p.style.setProperty("--dx", (Math.random() * 120 - 60) + "px"); p.style.setProperty("--rot", (Math.random() * 720 - 360) + "deg");
+          p.style.setProperty("--delay", (Math.random() * .6) + "s"); p.style.setProperty("--dur", (2.2 + Math.random() * 1.2) + "s");
+          document.body.appendChild(p); setTimeout(() => p.remove(), 4000);
+        }
+      }
+      function openRecap() {
+        if (!currentMemberId || document.getElementById("recap")) return;
+        const slides = recapSlides(currentMemberId), prevFocus = document.activeElement;
+        let i = 0, muted = localStorage.getItem(RECAP_MUTE_KEY) === "1", fadeT = null;
+        // 「열어 보기」 탭 안에서 play() 를 불러야 브라우저가 소리를 허락한다
+        const bgm = new Audio(RECAP_BGM); bgm.loop = true; bgm.volume = 0;
+        const fade = (to, ms, done) => {
+          clearInterval(fadeT); const from = bgm.volume, t0 = Date.now();
+          fadeT = setInterval(() => { const k = Math.min(1, (Date.now() - t0) / ms); bgm.volume = Math.max(0, Math.min(1, from + (to - from) * k)); if (k >= 1) { clearInterval(fadeT); done?.(); } }, 50);
+        };
+        const play = () => { bgm.play().then(() => fade(RECAP_BGM_VOL, 1500)).catch(() => { muted = true; soundBtn(); }); };
+        const soundBtn = () => { const b = el.querySelector(".rc-sound"); if (b) { b.textContent = muted ? "🔇" : "🔊"; b.setAttribute("aria-label", muted ? "음악 켜기" : "음악 끄기"); } };
+        const onVis = () => { if (document.hidden) bgm.pause(); else if (!muted) bgm.play().catch(() => {}); };
+        const el = document.createElement("div"); el.id = "recap"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", `${RECAP_YEAR} 독서 리캡`);
+        const draw = () => {
+          const sl = slides[i];
+          el.innerHTML = `<div class="rc-frame" style="background:${sl.bg}"><div class="rc-bars">${slides.map((_, k) => `<i class="${k <= i ? "on" : ""}"></i>`).join("")}</div><button type="button" class="rc-sound" data-rc="sound"></button><button type="button" class="rc-close" data-rc="close" aria-label="닫기">×</button><div class="rc-slide" aria-live="polite">${sl.html}</div></div>`;
+          soundBtn();
+          if (i === slides.length - 1) recapConfetti();
+        };
+        const go = d => { const n = Math.max(0, Math.min(slides.length - 1, i + d)); if (n !== i) { i = n; draw(); } };
+        const close = () => {
+          el.remove(); document.removeEventListener("keydown", key, true); document.removeEventListener("visibilitychange", onVis); document.body.style.overflow = "";
+          fade(0, 600, () => { bgm.pause(); bgm.removeAttribute("src"); bgm.load(); });
+          try { prevFocus?.focus?.(); } catch (e) {}
+        };
+        const key = e => { if (e.key === "Escape") { e.preventDefault(); close(); } else if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); go(1); } else if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); } };
+        el.addEventListener("click", e => {
+          const b = e.target.closest("[data-rc]");
+          if (b) {
+            const a = b.dataset.rc;
+            if (a === "close") close();
+            else if (a === "sound") { muted = !muted; try { localStorage.setItem(RECAP_MUTE_KEY, muted ? "1" : "0"); } catch (x) {} if (muted) fade(0, 300, () => bgm.pause()); else play(); soundBtn(); }
+            else { i = 0; draw(); }
+            return;
+          }
+          const r = el.querySelector(".rc-frame").getBoundingClientRect();
+          go(e.clientX - r.left < r.width * .3 ? -1 : 1);
+        });
+        document.addEventListener("keydown", key, true);
+        document.addEventListener("visibilitychange", onVis);
+        document.body.style.overflow = "hidden";
+        document.body.appendChild(el); draw();
+        if (!muted) play();
+      }
+      window.openRecap = openRecap;
+      function renderRecapCard() {
+        if (!currentMemberId || Date.now() > RECAP_END.getTime()) return "";
+        const open = recapIsOpen();
+        if (!open && !recapCanPreview()) return "";
+        const sub = open ? "올해 남긴 기록으로 만든 나만의 리캡이 도착했어요" : (partyOk ? "관리자만 보여요 · 진행판에서 「모두에게 열기」를 누르면 나타나요" : "관리자만 보여요 · 12/22(화) 20시에 모두에게 나타나요");
+        const btn = open ? `<button type="button" class="btn-primary !px-4 !py-2 !text-sm" onclick="openRecap()">열어 보기</button>`
+          : `<button type="button" class="rounded-full border border-white/60 bg-white/15 px-3 py-1.5 text-xs font-bold text-white" onclick="openRecap()">미리 보기</button>`;
+        return `<section id="recap-card" class="mb-6 flex items-center justify-between gap-3 rounded-2xl p-4 shadow-lg text-white" style="background:linear-gradient(135deg,#6c5ce7,#1a1a2e)" aria-label="${RECAP_YEAR} 리캡"><div class="min-w-0"><p class="text-[11px] font-bold tracking-[0.2em] opacity-75">${RECAP_YEAR} RECAP</p><h3 class="mt-0.5 text-base font-extrabold">🎁 나의 ${RECAP_YEAR} 독서 리캡</h3><p class="mt-1 text-xs opacity-80">${sub}</p></div><div class="shrink-0">${btn}</div></section>`;
+      }
+      // 공개 시각을 넘기면(화면을 켜 둔 채든, 다른 앱 갔다 돌아왔든) 이달의 책에 카드를 띄우고 꽃가루를 뿌린다
+      let recapShownLive = false;
+      function recapCheckLive() {
+        if (recapShownLive || !recapIsOpen() || Date.now() > RECAP_END.getTime() || !isGatePassed || !currentMemberId) return;
+        recapShownLive = true;
+        if (currentTab === "reading" && !document.getElementById("recap-card")) { renderAppKeep(); recapConfetti(); }
+      }
+      (function recapArm() {
+        const ms = RECAP_OPEN.getTime() - Date.now();
+        if (ms <= 0) { recapShownLive = true; return; }
+        if (ms < 2147483000) setTimeout(recapCheckLive, ms + 500);
+        document.addEventListener("visibilitychange", () => { if (!document.hidden) recapCheckLive(); });
+        setInterval(recapCheckLive, 30000);
+      })();
+
       // ── 새 소식(12-04) — 남이 한 일을 놓치지 않게 이달의 책 맨 위에 모아 보여준다 ──
       // 소식 문구는 buildNews() 한 곳에서 만든다(나중에 카톡 등 바깥 알림이 붙어도 여기를 재사용).
       // 본 소식은 기기별로 key 를 기억한다(localStorage). 처음 여는 기기는 최근 7일만. 내 행동은 빼고, 오늘의 읽기는 바로 아래 카드에 있으니 뺀다.
@@ -1684,7 +2149,7 @@
           const body = editing
             ? `<textarea class="input-field mt-1 !py-1.5 text-sm" rows="2" id="cmt-edit-${x.id}" maxlength="500">${escapeHtml(x.content)}</textarea><div class="mt-1 flex justify-end gap-2"><button type="button" class="btn-ghost !px-3 !py-1 !text-xs" data-cmt-cancel="1">취소</button><button type="button" class="btn-primary !px-3 !py-1 !text-xs" data-cmt-save="${x.id}">저장</button></div>`
             : `<p class="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-deep/80">${escapeHtml(x.content)}</p>`;
-          return `<li class="flex gap-1.5 py-1"><span class="pt-0.5 text-xs text-deep/30">↳</span><div class="min-w-0 flex-1"><div class="flex items-baseline gap-2"><span class="text-[11px] font-bold text-gold">${escapeHtml(memberNameById(x.member_id))}</span><span class="text-[10px] text-deep/40">${formatTimeAgo(x.created_at)}${x.updated_at ? " · 수정됨" : ""}</span>${acts}</div>${body}</div></li>`;
+          return `<li class="flex gap-1.5 py-1"><span class="pt-0.5 text-xs text-deep/30">↳</span><div class="min-w-0 flex-1"><div class="flex items-baseline gap-2"><span class="text-[11px] font-bold text-gold">${escapeHtml(memberNameById(x.member_id))}${badgeHtml(x.member_id)}</span><span class="text-[10px] text-deep/40">${formatTimeAgo(x.created_at)}${x.updated_at ? " · 수정됨" : ""}</span>${acts}</div>${body}</div></li>`;
         }).join("");
         const toggle = `<button type="button" class="mt-1 text-[11px] font-semibold text-accent" data-cmt-toggle="${key}" aria-expanded="${open}">${open ? "닫기" : "↳ 답글 달기"}</button>`;
         const form = open ? `<div class="mt-1 flex items-end gap-2 pl-4"><textarea class="input-field flex-1 !py-1.5 text-sm" rows="1" id="cmt-new-${kind}-${id}" maxlength="500" placeholder="답글 달기…"></textarea><button type="button" class="btn-primary shrink-0 !px-3 !py-1.5 !text-xs" data-cmt-post="${key}">등록</button></div>` : "";
@@ -1727,7 +2192,7 @@
           const body = editing
             ? `<textarea class="input-field mt-1 text-sm" rows="3" id="talk-edit-${t.id}" maxlength="1000">${escapeHtml(t.content)}</textarea><div class="mt-1 flex justify-end gap-2"><button type="button" class="btn-ghost !px-3 !py-1 !text-xs" data-talk-cancel="1">취소</button><button type="button" class="btn-primary !px-3 !py-1 !text-xs" data-talk-save="${t.id}">저장</button></div>`
             : `<p class="mt-0.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-deep/85">${escapeHtml(t.content)}</p>`;
-          return `<li class="py-2"><div class="flex items-baseline gap-2"><span class="text-xs font-bold text-gold">${escapeHtml(memberNameById(t.member_id))}</span><span class="text-[10px] text-deep/40">${formatTimeAgo(t.created_at)}${t.updated_at ? " · 수정됨" : ""}</span>${acts}</div>${body}${editing ? "" : renderComments("talk", t.id)}</li>`;
+          return `<li class="py-2"><div class="flex items-baseline gap-2"><span class="text-xs font-bold text-gold">${escapeHtml(memberNameById(t.member_id))}${badgeHtml(t.member_id)}</span><span class="text-[10px] text-deep/40">${formatTimeAgo(t.created_at)}${t.updated_at ? " · 수정됨" : ""}</span>${acts}</div>${body}${editing ? "" : renderComments("talk", t.id)}</li>`;
         }).join("");
         return `<div class="mx-4 mb-4 rounded-xl bg-accent/5 p-3">${head}${items ? `<ul class="mt-1 divide-y divide-deep/5">${items}</ul>` : `<p class="mt-1 text-xs text-deep/50">이 챕터를 읽으며 든 생각, 같이 얘기하고 싶은 걸 남겨 보세요</p>`}<div class="mt-2 flex items-end gap-2"><textarea class="input-field flex-1 text-sm" rows="2" id="talk-new-${fid}" maxlength="1000" placeholder="느낀 점, 나누고 싶은 이야기…"></textarea><button type="button" class="btn-primary shrink-0 !px-3 !py-2 !text-xs" data-talk-post="${book.id}:${c}">남기기</button></div></div>`;
       }
@@ -1759,12 +2224,14 @@
             else if (isOwn) disp=`<div class="sentence-view"><p class="text-sm text-deep/90 leading-relaxed">${escapeHtml(sentence)}</p><div class="mt-3 flex gap-2"><button class="btn-ghost !px-3 !py-1.5 !text-xs font-medium" onclick="editSentence(${c},'${m.id}')">수정</button><button class="btn-ghost !px-3 !py-1.5 !text-xs text-red-500 font-medium" onclick="deleteSentence(${c},'${m.id}')">삭제</button></div></div>`;
             else if (!blind) disp=`<p class="text-sm text-deep/90 leading-relaxed">${escapeHtml(sentence)}</p>`;
             else disp=`<p class="text-sm text-deep/35 italic">입력 완료~ (모두의 입력 대기 중...♡)</p>`;
-            return `<li class="rounded-xl border border-white/10 bg-white/90 px-4 py-3 shadow-sm" data-chapter="${c}" data-member="${m.id}"><p class="text-[11px] font-bold text-gold mb-1">${escapeHtml(m.display_name)}${dropped?`<span class="ml-1.5 rounded-full bg-deep/10 px-1.5 py-0.5 text-[10px] font-medium text-deep/50">☕ 쉬어가는 중</span>`:""}</p><div class="mt-1">${disp}<div class="sentence-edit hidden mt-2"><textarea class="input-field text-sm" rows="2" id="edit-${c}-${m.id}">${escapeHtml(sentence)}</textarea><div class="mt-2 flex gap-2"><button class="btn-primary !px-3 !py-1.5 !text-xs font-medium" onclick="saveSentence(${c},'${m.id}')">저장</button><button class="btn-ghost !px-3 !py-1.5 !text-xs font-medium" onclick="cancelEdit(${c},'${m.id}')">취소</button></div></div></div></li>`;
+            return `<li class="rounded-xl border border-white/10 bg-white/90 px-4 py-3 shadow-sm" data-chapter="${c}" data-member="${m.id}"><p class="text-[11px] font-bold text-gold mb-1">${escapeHtml(m.display_name)}${badgeHtml(m.id)}${dropped?`<span class="ml-1.5 rounded-full bg-deep/10 px-1.5 py-0.5 text-[10px] font-medium text-deep/50">☕ 쉬어가는 중</span>`:""}</p><div class="mt-1">${disp}<div class="sentence-edit hidden mt-2"><textarea class="input-field text-sm" rows="2" id="edit-${c}-${m.id}">${escapeHtml(sentence)}</textarea><div class="mt-2 flex gap-2"><button class="btn-primary !px-3 !py-1.5 !text-xs font-medium" onclick="saveSentence(${c},'${m.id}')">저장</button><button class="btn-ghost !px-3 !py-1.5 !text-xs font-medium" onclick="cancelEdit(${c},'${m.id}')">취소</button></div></div></div></li>`;
           }).join("")}</ul>${renderTalks(sel,c)}</details>`;
         }).join("");
         return `<main class="mx-auto max-w-content px-4 py-5 pb-28">
           ${tabHead(sel.is_book_of_the_month?"이달의 책":"미리 읽는 중", `챕터 ${prog.done}/${prog.total} 완료 · 내 문장 ${submitted.length}/${sel.totalChapters}`)}
           ${renderNewsCard()}
+          ${renderRecapCard()}
+          ${renderPartyAdmin()}
           ${renderAdventCard()}
           <section class="paper-panel rounded-2xl border border-white/10 p-5 shadow-lg mb-6 bg-gradient-to-br from-white to-gray-50">
             <h3 class="text-lg font-extrabold text-deep mb-4">📖 오늘의 읽기</h3>
@@ -1902,7 +2369,7 @@
           const mine=post.member_id===currentMemberId;
           const acts=mine?`<span class="ml-1 flex shrink-0 gap-2 text-[11px]"><button class="mp-edit-btn text-deep/50" data-post-id="${post.id}" aria-label="내 소감 수정">수정</button><button class="mp-delete-btn text-red-500/70" data-post-id="${post.id}" data-event-id="${event.id}" aria-label="내 기록 삭제">삭제</button></span>`:"";
           const edit=mine?`<div class="mp-edit-box mt-1 hidden"><textarea class="input-field text-sm" rows="2" id="mp-edit-${post.id}">${escapeHtml(txt)}</textarea><div class="mt-1 flex justify-end gap-2"><button class="btn-ghost !px-3 !py-1 !text-xs mp-edit-cancel" data-post-id="${post.id}">취소</button><button class="btn-primary !px-3 !py-1 !text-xs mp-edit-save" data-post-id="${post.id}" data-event-id="${event.id}">저장</button></div></div>`:"";
-          return `<li class="py-1.5 text-sm leading-relaxed" data-mp-row="${post.id}"><div class="flex items-start gap-2"><span class="w-12 shrink-0 font-semibold text-deep">${escapeHtml(post.club_members?.display_name||"알 수 없음")}</span><p class="mp-view min-w-0 flex-1 whitespace-pre-wrap break-words text-deep/80">${txt?escapeHtml(txt):`<span class="text-deep/40">📷 사진 ${n}장</span>`}</p>${acts}</div>${edit}</li>`;
+          return `<li class="py-1.5 text-sm leading-relaxed" data-mp-row="${post.id}"><div class="flex items-start gap-2"><span class="w-12 shrink-0 font-semibold text-deep">${escapeHtml(post.club_members?.display_name||"알 수 없음")}${badgeHtml(post.member_id)}</span><p class="mp-view min-w-0 flex-1 whitespace-pre-wrap break-words text-deep/80">${txt?escapeHtml(txt):`<span class="text-deep/40">📷 사진 ${n}장</span>`}</p>${acts}</div>${edit}</li>`;
         }).join("");
         const addFormHtml=`<div class="meeting-add-form" id="add-form-${event.id}" style="display:none"><textarea class="input-field text-sm" rows="2" id="post-content-${event.id}" placeholder="이번 모임 소감을 남겨보세요..."></textarea><div class="meeting-photo-upload"><label class="btn-ghost !px-3 !py-2 !text-xs cursor-pointer">📷 사진 추가 (최대 5장)<input type="file" accept="image/*" multiple id="post-photos-${event.id}" style="display:none"/></label><div class="photo-preview-strip" id="preview-${event.id}"></div></div><button class="btn-primary !text-xs mp-post-btn" data-event-id="${event.id}">기록 등록</button></div>`;
         const head=`<div class="flex items-start justify-between gap-3"><div class="min-w-0"><p class="text-[11px] font-bold tracking-[0.15em]" style="color:${col}">${no}번째 모임</p><h3 class="mt-0.5 text-lg font-bold leading-snug text-deep">${dateStr}</h3><p class="text-sm text-deep/60">📍 ${escapeHtml(event.location||"장소 미정")}</p></div><div class="flex shrink-0 flex-col items-end gap-1"><span class="text-xs font-semibold text-deep/50">👥 ${people}${photos.length?` · 📷 ${photos.length}`:""}</span>${isAdminAuthed?`<button class="mp-del-event-btn text-[11px] text-red-500/70" data-event-id="${event.id}">모임 삭제</button>`:""}</div></div>`;
