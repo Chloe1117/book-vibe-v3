@@ -1672,6 +1672,20 @@
         clearTimeout(awardRtTimer);
         awardRtTimer = setTimeout(async () => { await loadAwards(); if (isGatePassed && currentMemberId) renderAppKeep(); }, 200);
       }
+      // 실시간 연결은 폰 화면이 꺼진 사이 끊길 수 있고, 끊긴 동안의 알림은 다시 오지 않는다(12-08 미라님 지적).
+      // 그래서 화면으로 돌아올 때·인터넷이 다시 붙을 때 시상 상태를 직접 다시 읽는다. 송년회 시간엔 20초마다도 확인한다
+      let awardsCheckedAt = 0;
+      async function awardsRecheck() {
+        if (!isGatePassed || !currentMemberId || document.hidden || Date.now() - awardsCheckedAt < 3000) return;
+        awardsCheckedAt = Date.now();
+        const sig = () => awardsCache.map(a => `${a.id}:${a.revealed_at || ""}`).join("|");
+        const before = sig(); await loadAwards();
+        if (sig() !== before) renderAppKeep();
+      }
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) awardsRecheck(); });
+      window.addEventListener("online", awardsRecheck);
+      window.addEventListener("pageshow", e => { if (e.persisted) awardsRecheck(); });
+      setInterval(() => { const t = Date.now(); if (t >= new Date("2026-12-22T18:00:00+09:00").getTime() && t <= new Date("2026-12-22T23:59:00+09:00").getTime()) awardsRecheck(); }, 20000);
       async function setAwardRevealed(id, on) {
         const a = awardsCache.find(x => x.id === id); if (!a || currentMemberId !== "chloe") return;
         const msg = on ? `${memberNameById(a.member_id)}님께 ${a.emoji} ${a.title}을 시상할까요?\n모두의 화면에 바로 떠요.` : `${memberNameById(a.member_id)}님의 ${a.title} 시상을 취소할까요?\n배지가 사라져요.`;
