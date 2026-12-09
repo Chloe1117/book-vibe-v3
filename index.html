@@ -652,6 +652,44 @@
         });
         return groups;
       }
+      // ── 일정 설정: 구간 편집 + 자동 나누기(12-09). 저장 형식(schedules[장]=날짜)은 그대로 — 구간은 펼쳐서 hidden 으로 넘긴다 ──
+      let segDraft = null;   // { bookId, n, segs:[{end, date}] } — 마지막 구간의 end 는 항상 n
+      function segFromBook(book) {
+        const n = book.totalChapters, raw = book.schedules || {}, segs = [];
+        for (let c=1; c<=n; c++) { const d = raw[c] || "", last = segs[segs.length-1];
+          if (last && last.date === d) last.end = c; else segs.push({ end: c, date: d }); }
+        return { bookId: book.id, n, segs };
+      }
+      function segAutoSplit(n, k, start, end) {
+        // n장을 k구간으로 고르게(나머지는 앞 구간부터 1장씩) · 목표일은 시작~마지막 모임일을 k등분, 마지막은 모임일 그대로
+        k = Math.max(1, Math.min(n, k));
+        const base = Math.floor(n/k), extra = n % k, span = Math.max(0, dayjs(end).diff(dayjs(start),'day'));
+        const segs = []; let c = 0;
+        for (let i=1; i<=k; i++) { c += base + (i<=extra?1:0);
+          segs.push({ end: c, date: i===k ? end : dayjs(start).add(Math.round(span*i/k),'day').format('YYYY-MM-DD') }); }
+        return segs;
+      }
+      function segSetDate(i, v) {
+        // 날짜 칸은 다시 그리지 않는다(입력 중 포커스 유지) — 초안과 hidden 값만 맞춘다
+        const sg = segDraft?.segs[i]; if (!sg) return; sg.date = v;
+        let lo = i ? segDraft.segs[i-1].end + 1 : 1;
+        for (; lo <= sg.end; lo++) { const h = document.querySelector(`#seg-rows input[name="schedule-${lo}"]`); if (h) h.value = v; }
+      }
+      function renderSegRows() {
+        const box = document.getElementById("seg-rows"); if (!box || !segDraft) return;
+        const { n, segs } = segDraft; let from = 1;
+        const rows = segs.map((sg,i) => {
+          const isLast = i === segs.length-1, lo = from, label = lo===sg.end ? `${lo}장` : `${lo}–${sg.end}장`;
+          // 끝 장은 다음 구간에 1장 이상 남도록만 고를 수 있다
+          const endSel = isLast ? `<span class="text-xs text-deep/45">끝까지</span>`
+            : `<select class="input-field !w-auto !py-1.5 text-sm" data-seg-end="${i}">${Array.from({length: segs[i+1].end - lo},(_,j)=>lo+j).map(v=>`<option value="${v}" ${v===sg.end?"selected":""}>${v}장까지</option>`).join("")}</select>`;
+          from = sg.end + 1;
+          return `<div class="flex flex-wrap items-center gap-2 rounded-xl border border-deep/10 bg-white/70 p-2.5"><span class="w-14 shrink-0 text-sm font-bold text-deep">${label}</span>${endSel}<input type="date" class="input-field !w-auto min-w-[9rem] flex-1 !py-1.5 text-sm" data-seg-date="${i}" value="${sg.date}"/>${segs.length>1?`<button type="button" class="btn-ghost !px-2 !py-1 !text-xs" data-seg-del="${i}" title="옆 구간과 합치기">✕</button>`:""}</div>`;
+        }).join("");
+        let c = 1; const hidden = segs.map(sg => { let h = ""; for (; c<=sg.end; c++) h += `<input type="hidden" name="schedule-${c}" value="${sg.date}"/>`; return h; }).join("");
+        box.innerHTML = rows + hidden;
+        const add = document.getElementById("seg-add"); if (add) add.disabled = segs.length >= n;
+      }
       function renderScheduleList(book) {
         const groups = computeScheduleGroups(book), valid = groups.filter(g => !g.unset);
         const unset = groups.filter(g => g.unset).flatMap(g => g.chapters);
@@ -1291,25 +1329,23 @@
         } else if (type==="schedule-settings") {
           const book=bookById(meta.bookId);
           if (!book) { content.innerHTML=`<div class="paper-panel p-6">책을 찾을 수 없습니다.</div>`; return; }
-          // 일괄 설정 선택지는 짧게("1장") — "Chapter 10" 이 좁은 칸에서 "Chapt" 로 잘렸다(11-22)
-          const chapterOpts=Array.from({length:book.totalChapters},(_,i)=>`<option value="${i+1}">${i+1}장</option>`).join("");
-          const inputs=Array.from({length:book.totalChapters},(_,i)=>{
-            const c=i+1, complete=isChapterComplete(book,c);
-            return `<div class="rounded-xl border border-deep/10 bg-white/60 p-2.5">
-              <p class="text-xs font-bold text-deep/75 mb-1.5">Chapter ${c}</p>
-              <label class="text-[11px] text-deep/50">목표일</label>
-              <input type="date" name="schedule-${c}" id="schedule-input-${c}" value="${book.schedules?.[c]||""}" class="input-field text-sm mb-2"/>
-              <label class="text-[11px] text-deep/50">실제 완료일</label>
-              <input type="date" name="done-${c}" value="${book.completedAt?.[c]||""}" class="input-field text-sm" ${complete?"":"disabled"}/>
-              ${complete?"":`<p class="mt-1 text-[10px] text-deep/35">아직 완료되지 않은 챕터</p>`}
-            </div>`;
-          }).join("");
-          content.innerHTML=`<div class="paper-panel max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-deep/12 p-5 shadow-2xl"><div class="mb-4 flex items-center justify-between"><h2 class="font-serif text-xl text-deep">《${escapeHtml(book.title)}》 일정 설정</h2><button class="btn-ghost !px-2.5 !py-1 !text-xs" data-close-modal="1">닫기</button></div><form id="form-schedule-settings" class="grid gap-4"><input type="hidden" name="bookId" value="${meta.bookId}"/>
-            <div class="grid gap-1"><label class="text-xs text-deep/60">독서 시작일</label><input type="date" name="startDate" value="${book.schedules?._start||""}" class="input-field text-sm"/></div>
-            <div class="rounded-xl border border-deep/10 bg-white/60 p-3"><p class="text-xs font-semibold text-deep/70 mb-2">구간 일괄 설정</p><div class="flex flex-wrap items-end gap-2"><div class="grid gap-1"><label class="text-[11px] text-deep/50">시작 챕터</label><select id="bulk-start-ch" class="input-field text-sm !w-auto min-w-[5.5rem]">${chapterOpts}</select></div><div class="grid gap-1"><label class="text-[11px] text-deep/50">종료 챕터</label><select id="bulk-end-ch" class="input-field text-sm !w-auto min-w-[5.5rem]">${chapterOpts}</select></div><div class="grid gap-1"><label class="text-[11px] text-deep/50">목표일</label><input type="date" id="bulk-date" class="input-field text-sm"/></div><button type="button" id="bulk-apply-btn" class="btn-ghost !px-3 !py-2 !text-xs">적용</button></div><p class="mt-1.5 text-[11px] text-deep/40">예: 1~3챕터를 9/1까지로 한번에 지정하려면 시작 1, 종료 3, 날짜 9/1 선택 후 적용</p></div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">${inputs}</div>
-            <p class="text-[11px] text-deep/45">실제 완료일을 비우면 "완료 · 날짜 미기록"으로 표시됩니다. 목표일은 계획, 완료일은 실적이라 서로 덮어쓰지 않습니다.</p>
+          segDraft = segFromBook(book);
+          const n = book.totalChapters, segsSet = segDraft.segs.filter(x=>x.date);
+          const kDefault = segsSet.length > 1 ? segDraft.segs.length : Math.min(3, n);
+          const kOpts = Array.from({length:n},(_,i)=>i+1).map(k=>`<option value="${k}" ${k===kDefault?"selected":""}>${k}구간</option>`).join("");
+          const lastDate = segsSet.length ? segsSet[segsSet.length-1].date : "";
+          // 실제 완료일은 자동 기록이라 접어 둔다. 끝나지 않은 장은 기존 값을 hidden 으로 그대로 넘긴다(저장 때 지워지지 않게)
+          const doneCh = Array.from({length:n},(_,i)=>i+1).filter(c=>isChapterComplete(book,c));
+          const doneHidden = Array.from({length:n},(_,i)=>i+1).filter(c=>!doneCh.includes(c)).map(c=>`<input type="hidden" name="done-${c}" value="${book.completedAt?.[c]||""}"/>`).join("");
+          const doneBox = doneCh.length ? `<details class="rounded-xl border border-deep/10 bg-white/60 p-3"><summary class="cursor-pointer text-xs font-semibold text-deep/70">완료일 고치기 <span class="font-normal text-deep/40">· 끝난 장 ${doneCh.length}개 · 보통은 자동 기록</span></summary><div class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">${doneCh.map(c=>`<label class="grid gap-0.5"><span class="text-[11px] text-deep/50">${c}장</span><input type="date" name="done-${c}" value="${book.completedAt?.[c]||""}" class="input-field text-sm"/></label>`).join("")}</div><p class="mt-1.5 text-[11px] text-deep/40">비우면 "완료 · 날짜 미기록"으로 표시돼요.</p></details>` : "";
+          content.innerHTML=`<div class="paper-panel max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-deep/12 p-5 shadow-2xl"><div class="mb-4 flex items-center justify-between"><h2 class="font-serif text-xl text-deep">《${escapeHtml(book.title)}》 일정</h2><button type="button" class="btn-ghost !px-2.5 !py-1 !text-xs" data-close-modal="1">닫기</button></div><form id="form-schedule-settings" class="grid gap-4"><input type="hidden" name="bookId" value="${meta.bookId}"/>
+            <div class="rounded-xl border border-gold/30 bg-gold/5 p-3"><p class="text-xs font-semibold text-deep/75">✨ 자동으로 나누기</p><p class="mt-0.5 text-[11px] text-deep/45">${n}장을 시작일부터 마지막 모임일까지 고르게 나눠요. 채운 뒤 아래에서 고칠 수 있어요.</p>
+              <div class="mt-2 grid grid-cols-2 gap-2"><label class="grid gap-1"><span class="text-[11px] text-deep/50">시작일</span><input type="date" name="startDate" value="${book.schedules?._start||""}" class="input-field text-sm"/></label><label class="grid gap-1"><span class="text-[11px] text-deep/50">마지막 모임일</span><input type="date" id="seg-auto-end" value="${lastDate}" class="input-field text-sm"/></label></div>
+              <div class="mt-2 flex items-center gap-2"><select id="seg-auto-k" class="input-field !w-auto text-sm">${kOpts}</select><button type="button" id="seg-auto-btn" class="btn-primary flex-1 !py-2 !text-sm">나눠 넣기</button></div></div>
+            <div><div class="mb-1.5 flex items-center justify-between"><p class="text-xs font-semibold text-deep/70">구간별 목표일</p><button type="button" id="seg-add" class="btn-ghost !px-2.5 !py-1 !text-xs">+ 구간 나누기</button></div><div id="seg-rows" class="grid gap-2"></div><p class="mt-1.5 text-[11px] text-deep/40">구간은 앞 장부터 빈틈없이 이어져요. ✕ 는 옆 구간과 합쳐요.</p></div>
+            ${doneBox}${doneHidden}
             <button class="btn-primary w-full">저장</button></form></div>`;
+          renderSegRows();
 
         } else if (type==="propose-candidates") {
           // 후보 추가(add)면 진행 중 라운드의 대상 달·마감일을 그대로 쓰고 남은 칸 수만 연다
@@ -1335,7 +1371,7 @@
         }
       }
       function closeModal() {
-        uiModal={type:null,meta:{},error:""};
+        uiModal={type:null,meta:{},error:""}; segDraft=null;
         const o=document.getElementById("modal-overlay"), c=document.getElementById("modal-content");
         if(o&&c){o.style.display='none';o.classList.add("hidden");c.innerHTML="";}
         document.body.style.overflow='auto';
@@ -2820,13 +2856,30 @@
             scheduleCalMonth[legendChip.getAttribute("data-book")]=legendChip.getAttribute("data-jump-month");
             return renderApp();
           }
-          if(t.id==="bulk-apply-btn"){
-            const s=parseInt(document.getElementById('bulk-start-ch')?.value,10);
-            const en=parseInt(document.getElementById('bulk-end-ch')?.value,10);
-            const val=document.getElementById('bulk-date')?.value;
-            if(!val||!s||!en||s>en){appAlert('시작/종료 챕터와 날짜를 올바르게 입력해주세요.');return;}
-            for(let c=s;c<=en;c++){const el=document.getElementById(`schedule-input-${c}`);if(el)el.value=val;}
-            return;
+          if(segDraft&&t.id==="seg-auto-btn"){
+            const f=document.getElementById("form-schedule-settings");
+            const start=f?.elements.namedItem("startDate")?.value||dayjs().format('YYYY-MM-DD');
+            const end=document.getElementById("seg-auto-end")?.value, k=parseInt(document.getElementById("seg-auto-k")?.value,10)||1;
+            if(!end){appAlert("마지막 모임일을 골라 주세요.");return;}
+            if(end<start){appAlert("마지막 모임일이 시작일보다 앞이에요.");return;}
+            segDraft.segs=segAutoSplit(segDraft.n,k,start,end);
+            const sd=f?.elements.namedItem("startDate"); if(sd&&!sd.value) sd.value=start;
+            renderSegRows(); showToast(`${k}구간으로 나눴어요. 확인하고 저장해 주세요.`); return;
+          }
+          if(segDraft&&t.id==="seg-add"){
+            // 2장 이상인 구간 중 가장 뒤의 것을 반으로 나눈다. 앞쪽 절반은 날짜를 비워 새로 고르게 한다
+            const segs=segDraft.segs; let i=segs.length-1;
+            for(;i>=0;i--){const lo=i?segs[i-1].end+1:1; if(segs[i].end>lo) break;}
+            if(i<0) return;
+            const lo=i?segs[i-1].end+1:1, mid=lo+Math.floor((segs[i].end-lo+1)/2)-1;
+            segs.splice(i,0,{end:mid,date:""}); renderSegRows(); return;
+          }
+          const segDel=segDraft&&t.closest&&t.closest("[data-seg-del]");
+          if(segDel){
+            const segs=segDraft.segs, i=+segDel.dataset.segDel;
+            if(segs.length<2) return;
+            if(i===segs.length-1){const last=segs.pop(); Object.assign(segs[segs.length-1],{end:segDraft.n,date:last.date||segs[segs.length-1].date});} else segs.splice(i,1); // 합치면 뒤 구간의 목표일을 따른다
+            renderSegRows(); return;
           }
 
           const toggleBtn=t.closest(".mp-toggle-form");
@@ -3029,6 +3082,7 @@
           autoGrow(e.target);
           // NEXT BOOK 1단계 카드(인라인 폼)의 입력은 재렌더에 날아가지 않게 peekDraft 에 담아 둔다
           if(e.target?.form?.id==="form-propose-candidates"&&e.target.closest("section")&&e.target.name){peekDraft[e.target.name]=e.target.value;return;}
+          if(segDraft&&e.target?.dataset?.segDate!=null){segSetDate(+e.target.dataset.segDate,e.target.value);return;}
           if(e.target?.id==="edit-reading-input"){const c=document.getElementById("edit-reading-count");if(c)c.textContent=`${e.target.value.length}/${DAILY_MAX_LEN}`;return;}
           if(e.target?.id!=="daily-reading-input")return;
           const el=document.getElementById("daily-reading-count");
@@ -3040,6 +3094,8 @@
         });
 
         document.addEventListener("change",(e)=>{
+          if(segDraft&&e.target?.dataset?.segEnd!=null){const sg=segDraft.segs[+e.target.dataset.segEnd];if(sg){sg.end=+e.target.value;renderSegRows();}return;}
+          if(segDraft&&e.target?.dataset?.segDate!=null){segSetDate(+e.target.dataset.segDate,e.target.value);return;}
           if(e.target?.name==="bookPick"&&uiModal.type==="book-settings"){openModal("book-settings",{bookId:(e.target.value||"").trim()});renderApp();}
           // 이달의 책을 쉬는 회원이 다음 책을 미리 읽고 기록할 수 있게 한다
           if(e.target?.id==="reading-book-pick"){currentBookId=e.target.value;userPickedBook=true;renderApp();}
@@ -3130,6 +3186,8 @@
               const bookId=form.elements.namedItem("bookId").value, book=cache.books.find(b=>b.id===bookId);if(!book)return;
               // 관리자 + 그 책의 길잡이(자기 책 일정은 길잡이가 직접 정한다 — 11-18)
               if(currentMemberId!=='chloe'&&!isGuideFor(book)){appAlert("이 책의 길잡이와 관리자만 일정을 정할 수 있어요.");return;}
+              const segDates=(segDraft?.segs||[]).map(x=>x.date).filter(Boolean);
+              if(segDates.some((d,i)=>i&&d<segDates[i-1])){appAlert("뒤 구간의 목표일이 앞 구간보다 빨라요. 날짜를 확인해 주세요.");return;}
               const schedules={};
               const startVal=form.elements.namedItem("startDate")?.value;
               if(startVal)schedules._start=startVal;
