@@ -79,11 +79,11 @@
       .cal-thumbnail { width: 24px; height: 36px; border-radius: 4px; object-fit: cover; cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.3); transition: transform 0.2s; aspect-ratio: 2/3; }
       .cal-thumbnail:hover { transform: scale(1.3); z-index: 10; }
       .cal-thumbnail-more { font-size: 10px; background: rgba(108, 92, 231, 0.9); color: white; border-radius: 4px; padding: 2px 4px; line-height: 1; min-width: 18px; text-align: center; }
-      @media (min-width: 768px) {
+      @media (min-width: 600px) {
         .cal-thumbnail { width: 32px; height: 48px; border-radius: 6px; }
         .cal-thumbnail-more { font-size: 12px; padding: 3px 6px; min-width: 22px; }
       }
-      @media (max-width: 767px) {
+      @media (max-width: 599px) {
         .cal-thumbnails { top: 2px; right: 2px; gap: 2px; }
         .cal-thumbnail { width: 20px; height: 30px; border-radius: 3px; }
         .cal-thumbnail-more { font-size: 9px; padding: 1px 3px; min-width: 16px; }
@@ -205,6 +205,7 @@
       /* 다음 책 엿보기 — 포장 풀기(11-18). 포장은 살짝 흔들리고, 풀면 카드가 펼쳐진다 */
       /* 12월 문장 달력 — 문을 떼면 안쪽이 보인다(운영 W49) */
       .advent-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; max-width: 26rem; margin: 0 auto; }
+      @media (min-width: 600px) { .advent-grid { max-width: 36rem; gap: 8px; } } /* 폴드8 메인(≈657px)에서 카드 폭을 채운다 */
       .advent-door { aspect-ratio: 1; border-radius: 10px; font-size: 0.85rem; font-weight: 700; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; line-height: 1; }
       .advent-door.locked { background: rgba(26, 26, 46, 0.05); color: rgba(26, 26, 46, 0.3); cursor: default; }
       .advent-door.ready { background: linear-gradient(135deg, #6c5ce7 0%, #a29bfe 100%); color: #ffffff; border: 2px dashed rgba(255, 255, 255, 0.65); }
