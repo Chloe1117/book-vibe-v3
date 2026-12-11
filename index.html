@@ -1401,7 +1401,7 @@
       // 공개 저장소라 문장 원문은 넣지 않는다. 책:장:회원 위치만 두고 문장은 DB 에서 읽는다(ops/advent_pick.py 로 생성).
       // 연 문은 이 기기에, 답은 DB advent_guesses 에도 둔다(sql/advent_guesses.sql). ?advent= 미리보기는 DB 에 쓰지 않는다.
       const ADVENT_YEAR = 2026;
-      const ADVENT_LAST = 22;   // 송년모임 날까지만 운영(12-11 미라님). 1~21일 문장, 22일 🎁 결과, 23~26일 결과 카드만
+      const ADVENT_LAST = 24;   // 24일까지 운영(12-11 메어리님 요청). 1~23일 문장, 24일 🎁 결과, 25~28일 결과 카드만. 송년모임(22일) 발표는 그날까지 푼 답으로
       const ADVENT_PICKS = "b5:2:chad b3:7:chloe b3:2:mary b6:3:chloe b3:4:mary b6:6:chloe b6:6:mary b5:1:chad b3:7:mary b6:5:chloe b3:3:chad b6:2:chloe b4:1:chad b3:1:mary b2:1:chloe b6:5:mary b5:6:chad b5:3:chloe b6:7:mary b4:6:chad b1:1:chloe b5:4:chad b3:4:chloe b4:2:chad b4:4:mary b6:1:chad b6:4:mary b4:7:chad b4:4:chloe b6:3:mary".split(" ");
       let adventAll = false;
       function adventNow() {
@@ -1409,13 +1409,13 @@
         const ok = location.hostname==="localhost" || location.hostname.includes("-git-dev-");
         return dayjs(ok && ADVENT_TEST ? ADVENT_TEST : undefined);
       }
-      // 열 수 있는 마지막 날. 0 = 달력 숨김. 22일에 끝나고 26일까지는 결과만 남는다
+      // 열 수 있는 마지막 날. 0 = 달력 숨김. 24일에 끝나고 28일까지는 결과만 남는다
       function adventDay() {
         const n = adventNow().startOf('day'), d = n.diff(dayjs(`${ADVENT_YEAR}-12-01`),'day')+1;
         return d>=1 && d<=ADVENT_LAST+4 && n.format('YYYY-MM-DD')>=`${ADVENT_YEAR}-12-01` ? Math.min(ADVENT_LAST, d) : 0;
       }
       const adventTesting = () => !!ADVENT_TEST && (location.hostname==="localhost" || location.hostname.includes("-git-dev-"));
-      // 12/23~12/26 은 결과만 본다(문은 더 열지 않는다)
+      // 12/25~12/28 은 결과만 본다(문은 더 열지 않는다)
       function adventLate() { const n = adventNow().format('YYYY-MM-DD'); return n>`${ADVENT_YEAR}-12-${ADVENT_LAST}` && n<=`${ADVENT_YEAR}-12-${ADVENT_LAST+4}`; }
       const adventKey = () => `${adventTesting()?"advent-test":"advent"}${ADVENT_YEAR}:${currentMemberId}`;
       function adventLog() { try { return JSON.parse(localStorage.getItem(adventKey())||"{}") || {}; } catch { return {}; } }
@@ -1451,7 +1451,6 @@
       function renderAdventResult() {
         const mine = adventGuesses(currentMemberId), left = adventDays(currentMemberId).filter(d => !mine[d]).length;
         const box = inner => `<div class="mt-5 rounded-xl border border-gold/20 bg-gold/5 p-4"><p class="font-serif font-bold text-deep">💗 우리는 서로를 얼마나 알까</p>${inner}</div>`;
-        if (!adventLate() && `${RECAP_YEAR}-calendar` in partyCache && !partyOpenAt("calendar")) return box(`<p class="mt-2 text-sm text-deep/60">결과는 오늘 송년모임에서 다 같이 열어 볼게요.${left ? ` 그 전에 남은 ${left}문제도 풀어 주세요.` : ""}</p>`);
         if (left && !adventLate()) return box(`<p class="mt-2 text-sm text-deep/60">남은 ${left}문제에 답하면 모두의 결과가 열려요. 달력에서 ❔ 표시나 아직 안 연 문을 찾아보세요.</p>`);
         if (!adventRows) return box(`<p class="mt-2 text-sm text-deep/60">결과를 불러오지 못했어요. 잠시 후 다시 열어 주세요.</p>`);
         const pairs = []; let all = true;
@@ -1498,7 +1497,7 @@
           return `<button type="button" class="advent-door ${open?"opened":"ready"}${d===today?" today":""}" data-advent-day="${d}" aria-label="${d}일 ${open?"다시 보기":"문 열기"}">${open?(d===ADVENT_LAST?"🎁":todo(d)?"❔":hit?"💗":"📖"):d}</button>`;
         };
         const shown = adventAll ? Array.from({length:ADVENT_LAST},(_,i)=>i+1) : Array.from({length:7},(_,i)=>Math.min(Math.floor((today-1)/7)*7, ADVENT_LAST-7)+i+1);
-        return `<section id="advent-card" class="paper-panel rounded-2xl border border-gold/20 p-5 shadow-lg mb-6 bg-gradient-to-br from-white to-gold/5"><div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-bold tracking-[0.2em] text-gold">DECEMBER ${ADVENT_YEAR}</p><h3 class="mt-1 text-lg font-extrabold text-deep">🎄 12월 문장 달력</h3></div><button type="button" class="btn-ghost shrink-0 !px-3 !py-1.5 !text-xs" data-advent-all="1">${adventAll?"접기":"전체 보기"}</button></div><p class="mt-1 mb-3 text-xs text-deep/55">${left?`하루에 한 문장, 송년모임 날(22일)까지. 아직 풀지 않은 문이 ${left}개 있어요`:today<ADVENT_LAST?"오늘의 문장을 열었어요. 송년모임 날(22일)까지 이어져요":"모든 문을 열었어요 🎉"}</p><div class="advent-grid">${shown.map(door).join("")}</div></section>`;
+        return `<section id="advent-card" class="paper-panel rounded-2xl border border-gold/20 p-5 shadow-lg mb-6 bg-gradient-to-br from-white to-gold/5"><div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-bold tracking-[0.2em] text-gold">DECEMBER ${ADVENT_YEAR}</p><h3 class="mt-1 text-lg font-extrabold text-deep">🎄 12월 문장 달력</h3></div><button type="button" class="btn-ghost shrink-0 !px-3 !py-1.5 !text-xs" data-advent-all="1">${adventAll?"접기":"전체 보기"}</button></div><p class="mt-1 mb-3 text-xs text-deep/55">${left?`하루에 한 문장, ${ADVENT_LAST}일까지. 아직 풀지 않은 문이 ${left}개 있어요`:today<ADVENT_LAST?`오늘의 문장을 열었어요. ${ADVENT_LAST}일까지 이어져요`:"모든 문을 열었어요 🎉"}</p><div class="advent-grid">${shown.map(door).join("")}</div></section>`;
       }
       function adventRefresh() { const el = document.getElementById("advent-card"); if (el) el.outerHTML = renderAdventCard(); }
       function renderAdventModal(day) {
