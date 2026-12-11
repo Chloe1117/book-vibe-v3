@@ -1401,6 +1401,7 @@
       // 공개 저장소라 문장 원문은 넣지 않는다. 책:장:회원 위치만 두고 문장은 DB 에서 읽는다(ops/advent_pick.py 로 생성).
       // 연 문은 이 기기에, 답은 DB advent_guesses 에도 둔다(sql/advent_guesses.sql). ?advent= 미리보기는 DB 에 쓰지 않는다.
       const ADVENT_YEAR = 2026;
+      const ADVENT_LAST = 22;   // 송년모임 날까지만 운영(12-11 미라님). 1~21일 문장, 22일 🎁 결과, 23~26일 결과 카드만
       const ADVENT_PICKS = "b5:2:chad b3:7:chloe b3:2:mary b6:3:chloe b3:4:mary b6:6:chloe b6:6:mary b5:1:chad b3:7:mary b6:5:chloe b3:3:chad b6:2:chloe b4:1:chad b3:1:mary b2:1:chloe b6:5:mary b5:6:chad b5:3:chloe b6:7:mary b4:6:chad b1:1:chloe b5:4:chad b3:4:chloe b4:2:chad b4:4:mary b6:1:chad b6:4:mary b4:7:chad b4:4:chloe b6:3:mary".split(" ");
       let adventAll = false;
       function adventNow() {
@@ -1408,14 +1409,14 @@
         const ok = location.hostname==="localhost" || location.hostname.includes("-git-dev-");
         return dayjs(ok && ADVENT_TEST ? ADVENT_TEST : undefined);
       }
-      // 열 수 있는 마지막 날. 0 = 달력 숨김. 놓친 문을 열 수 있게 1/3 까지 남겨 둔다
+      // 열 수 있는 마지막 날. 0 = 달력 숨김. 22일에 끝나고 26일까지는 결과만 남는다
       function adventDay() {
         const n = adventNow().startOf('day'), d = n.diff(dayjs(`${ADVENT_YEAR}-12-01`),'day')+1;
-        return d>=1 && d<=38 && n.format('YYYY-MM-DD')>=`${ADVENT_YEAR}-12-01` ? Math.min(31, d) : 0;
+        return d>=1 && d<=ADVENT_LAST+4 && n.format('YYYY-MM-DD')>=`${ADVENT_YEAR}-12-01` ? Math.min(ADVENT_LAST, d) : 0;
       }
       const adventTesting = () => !!ADVENT_TEST && (location.hostname==="localhost" || location.hostname.includes("-git-dev-"));
-      // 1/4~1/7 은 결과만 본다(문은 더 열지 않는다)
-      function adventLate() { const n = adventNow().format('YYYY-MM-DD'); return n>=`${ADVENT_YEAR+1}-01-04` && n<=`${ADVENT_YEAR+1}-01-07`; }
+      // 12/23~12/26 은 결과만 본다(문은 더 열지 않는다)
+      function adventLate() { const n = adventNow().format('YYYY-MM-DD'); return n>`${ADVENT_YEAR}-12-${ADVENT_LAST}` && n<=`${ADVENT_YEAR}-12-${ADVENT_LAST+4}`; }
       const adventKey = () => `${adventTesting()?"advent-test":"advent"}${ADVENT_YEAR}:${currentMemberId}`;
       function adventLog() { try { return JSON.parse(localStorage.getItem(adventKey())||"{}") || {}; } catch { return {}; } }
       function adventWrite(l) { try { localStorage.setItem(adventKey(), JSON.stringify(l)); } catch {} }
@@ -1429,7 +1430,7 @@
           let rows = await read();
           if (!adventTesting()) {
             const l = adventLog(), mine = new Set(rows.filter(r => r.member_id===me).map(r => r.day));
-            const unsent = Object.keys(l).map(Number).filter(d => d>=1 && d<=30 && l[d] && !mine.has(d));
+            const unsent = Object.keys(l).map(Number).filter(d => d>=1 && d<ADVENT_LAST && l[d] && !mine.has(d));
             if (unsent.length) {
               const w = await sb.from("advent_guesses").upsert(unsent.map(d => ({ year:ADVENT_YEAR, day:d, member_id:me, guess:l[d] })), { onConflict:"year,day,member_id", ignoreDuplicates:true });
               if (w.error) throw w.error;
@@ -1441,7 +1442,7 @@
         } catch (e) { console.warn("달력 답을 맞추지 못했습니다", e); adventRows = null; }
       }
       // 채점 대상: 문장이 있는 날 중 내가 고른 문장이 아닌 날
-      const adventDays = mid => Array.from({length:30},(_,i)=>i+1).filter(d => { const p = adventPick(d); return p && p.mid!==mid; });
+      const adventDays = mid => Array.from({length:ADVENT_LAST-1},(_,i)=>i+1).filter(d => { const p = adventPick(d); return p && p.mid!==mid; });
       function adventGuesses(mid) {
         const o = {}; (adventRows||[]).forEach(r => { if (r.member_id===mid) o[r.day] = r.guess; });
         if (mid===currentMemberId) { const l = adventLog(); Object.keys(l).forEach(d => { if (l[d]) o[d] = l[d]; }); }
@@ -1450,6 +1451,7 @@
       function renderAdventResult() {
         const mine = adventGuesses(currentMemberId), left = adventDays(currentMemberId).filter(d => !mine[d]).length;
         const box = inner => `<div class="mt-5 rounded-xl border border-gold/20 bg-gold/5 p-4"><p class="font-serif font-bold text-deep">💗 우리는 서로를 얼마나 알까</p>${inner}</div>`;
+        if (!adventLate() && `${RECAP_YEAR}-calendar` in partyCache && !partyOpenAt("calendar")) return box(`<p class="mt-2 text-sm text-deep/60">결과는 오늘 송년모임에서 다 같이 열어 볼게요.${left ? ` 그 전에 남은 ${left}문제도 풀어 주세요.` : ""}</p>`);
         if (left && !adventLate()) return box(`<p class="mt-2 text-sm text-deep/60">남은 ${left}문제에 답하면 모두의 결과가 열려요. 달력에서 ❔ 표시나 아직 안 연 문을 찾아보세요.</p>`);
         if (!adventRows) return box(`<p class="mt-2 text-sm text-deep/60">결과를 불러오지 못했어요. 잠시 후 다시 열어 주세요.</p>`);
         const pairs = []; let all = true;
@@ -1466,7 +1468,7 @@
         let extra = "";
         if (all && pairs.length) {
           const top = Math.max(...pairs.map(p => p.rate)), best = pairs.filter(p => p.rate===top);
-          const hard = Array.from({length:30},(_,i)=>i+1).filter(d => { const p = adventPick(d); return p && memberList().every(m => m.id===p.mid || adventGuesses(m.id)[d]!==p.mid); });
+          const hard = Array.from({length:ADVENT_LAST-1},(_,i)=>i+1).filter(d => { const p = adventPick(d); return p && memberList().every(m => m.id===p.mid || adventGuesses(m.id)[d]!==p.mid); });
           extra = `<div class="mt-3 space-y-1 border-t border-gold/20 pt-3 text-sm text-deep/75">${top>0?best.slice(0,3).map(p => `<p>🔍 <b>${p.of} 문장 감별사</b>: ${p.who}</p>`).join(""):""}<p>🎭 ${hard.length?`아무도 못 맞힌 문장: ${hard.slice(0,5).map(d => `12/${d}`).join(", ")}${hard.length>5?` 외 ${hard.length-5}개`:""}`:"모든 문장을 누군가는 알아봤어요"}</p></div>`;
         }
         return box(`<ul class="mt-3 space-y-2 text-sm text-deep/80">${lines.join("")}</ul><p class="mt-2 text-[11px] text-deep/45">내가 고른 문장은 빼고 셌어요</p>${extra}`);
@@ -1488,20 +1490,20 @@
       }
       function renderAdventCard() {
         const today = adventDay(); if (!today || !currentMemberId) return "";
-        if (adventLate()) return `<section id="advent-card" class="paper-panel rounded-2xl border border-gold/20 p-5 shadow-lg mb-6 bg-gradient-to-br from-white to-gold/5"><h3 class="text-lg font-extrabold text-deep">🎄 12월 문장 달력</h3><p class="mt-1 mb-3 text-xs text-deep/55">달력이 끝났어요. 결과는 1월 7일까지 볼 수 있어요</p><button type="button" class="btn-primary w-full" data-advent-day="31">🎁 우리의 결과 보기</button></section>`;
-        const log = adventLog(), todo = d => !(d in log) || (d<31 && !log[d] && !!adventPick(d)), left = Array.from({length:today},(_,i)=>i+1).filter(todo).length;
+        if (adventLate()) return `<section id="advent-card" class="paper-panel rounded-2xl border border-gold/20 p-5 shadow-lg mb-6 bg-gradient-to-br from-white to-gold/5"><h3 class="text-lg font-extrabold text-deep">🎄 12월 문장 달력</h3><p class="mt-1 mb-3 text-xs text-deep/55">달력이 끝났어요. 결과는 12월 ${ADVENT_LAST+4}일까지 볼 수 있어요</p><button type="button" class="btn-primary w-full" data-advent-day="${ADVENT_LAST}">🎁 우리의 결과 보기</button></section>`;
+        const log = adventLog(), todo = d => !(d in log) || (d<ADVENT_LAST && !log[d] && !!adventPick(d)), left = Array.from({length:today},(_,i)=>i+1).filter(todo).length;
         const door = d => {
           if (d>today) return `<span class="advent-door locked" role="img" aria-label="${d}일, 아직 열 수 없어요">${d}</span>`;
           const open = d in log, hit = open && log[d] && adventPick(d)?.mid===log[d];
-          return `<button type="button" class="advent-door ${open?"opened":"ready"}${d===today?" today":""}" data-advent-day="${d}" aria-label="${d}일 ${open?"다시 보기":"문 열기"}">${open?(d===31?"🎁":todo(d)?"❔":hit?"💗":"📖"):d}</button>`;
+          return `<button type="button" class="advent-door ${open?"opened":"ready"}${d===today?" today":""}" data-advent-day="${d}" aria-label="${d}일 ${open?"다시 보기":"문 열기"}">${open?(d===ADVENT_LAST?"🎁":todo(d)?"❔":hit?"💗":"📖"):d}</button>`;
         };
-        const shown = adventAll ? Array.from({length:31},(_,i)=>i+1) : Array.from({length:7},(_,i)=>Math.floor((today-1)/7)*7+i+1).filter(d => d<=31);
-        return `<section id="advent-card" class="paper-panel rounded-2xl border border-gold/20 p-5 shadow-lg mb-6 bg-gradient-to-br from-white to-gold/5"><div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-bold tracking-[0.2em] text-gold">DECEMBER ${ADVENT_YEAR}</p><h3 class="mt-1 text-lg font-extrabold text-deep">🎄 12월 문장 달력</h3></div><button type="button" class="btn-ghost shrink-0 !px-3 !py-1.5 !text-xs" data-advent-all="1">${adventAll?"접기":"전체 보기"}</button></div><p class="mt-1 mb-3 text-xs text-deep/55">${left?`하루에 한 문장. 아직 풀지 않은 문이 ${left}개 있어요`:today<31?"오늘의 문장을 열었어요. 내일 또 만나요":"모든 문을 열었어요 🎉"}</p><div class="advent-grid">${shown.map(door).join("")}</div></section>`;
+        const shown = adventAll ? Array.from({length:ADVENT_LAST},(_,i)=>i+1) : Array.from({length:7},(_,i)=>Math.min(Math.floor((today-1)/7)*7, ADVENT_LAST-7)+i+1);
+        return `<section id="advent-card" class="paper-panel rounded-2xl border border-gold/20 p-5 shadow-lg mb-6 bg-gradient-to-br from-white to-gold/5"><div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-bold tracking-[0.2em] text-gold">DECEMBER ${ADVENT_YEAR}</p><h3 class="mt-1 text-lg font-extrabold text-deep">🎄 12월 문장 달력</h3></div><button type="button" class="btn-ghost shrink-0 !px-3 !py-1.5 !text-xs" data-advent-all="1">${adventAll?"접기":"전체 보기"}</button></div><p class="mt-1 mb-3 text-xs text-deep/55">${left?`하루에 한 문장, 송년모임 날(22일)까지. 아직 풀지 않은 문이 ${left}개 있어요`:today<ADVENT_LAST?"오늘의 문장을 열었어요. 송년모임 날(22일)까지 이어져요":"모든 문을 열었어요 🎉"}</p><div class="advent-grid">${shown.map(door).join("")}</div></section>`;
       }
       function adventRefresh() { const el = document.getElementById("advent-card"); if (el) el.outerHTML = renderAdventCard(); }
       function renderAdventModal(day) {
         const shell = inner => `<div class="paper-panel max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-deep/12 p-6 shadow-2xl" style="width:calc(100vw - 2rem)"><div class="mb-4 flex items-center justify-between"><p class="text-xs font-bold tracking-[0.15em] text-gold">12월 ${day}일</p><button type="button" class="btn-ghost !px-2.5 !py-1 !text-xs" data-advent-close="1">닫기</button></div>${inner}</div>`;
-        if (day===31) {
+        if (day===ADVENT_LAST) {
           const done = cache.books.filter(b => b.finalAt && dayjs(b.finalAt).year()===ADVENT_YEAR);
           const count = done.reduce((n,b) => n + Object.values(b.chapters||{}).reduce((k,r) => k + memberList().filter(m => (r?.[m.id]||"").trim()).length, 0), 0);
           return shell(`<h3 class="font-serif text-2xl font-bold text-deep">🎁 올해 우리는</h3><p class="mt-3 text-deep/80">함께 <b>${done.length}권</b>을 읽고, <b>${count}개</b>의 문장을 남겼어요.</p><ul class="mt-3 space-y-1 text-sm text-deep/70">${done.sort((a,b)=>bookIdSortIndex(a.id)-bookIdSortIndex(b.id)).map(b=>`<li>《${escapeHtml(b.title)}》</li>`).join("")}</ul>${renderAdventResult()}<p class="mt-4 text-sm text-deep/60">새해에도 함께 읽어요 💗</p>`);
@@ -1896,21 +1898,40 @@
         partyPop(`<p class="text-[11px] font-bold tracking-[0.22em] opacity-75">📖 문장 낭독</p><p class="mt-2 text-xl font-black">내 문장 중 하나를 골라<br>소리 내어 읽어 주세요</p><p class="mt-2 text-xs opacity-75">고른 이유도 한마디 곁들여 주세요${list.some(x => x.star) ? " · ⭐ 는 올해의 문장" : ""}</p>${list.length ? `<div class="pp-list">${list.map(x => `<div class="pp-q${x.star ? " star" : ""}">${x.star ? "⭐ " : ""}${escapeHtml(x.text)}<div class="mt-1 text-[11px] opacity-60">《${escapeHtml(x.book)}》</div></div>`).join("")}</div>` : `<p class="mt-4 text-sm opacity-85">올해 남긴 문장이 없어요.<br>리캡을 보며 마음에 남은 한 줄을 골라 주세요.</p>`}<button type="button" class="mt-5 w-full rounded-full bg-white py-3 text-sm font-extrabold text-deep" data-pp-ok>닫기</button>`);
       }
       window.showReadAloud = showReadAloud;
+      // 문장 달력 결과 발표(12-11, 미라님 "송년모임 때 달력 액티비티"). 다 못 푼 사람도 푼 데까지 보여 준다.
+      // 이야깃거리: 나머지가 모두 답했는데 다 맞히지는 못한 문장을 3개까지, 아무도 못 맞힌 것부터 — 고른 사람이 이유를 들려준다
+      async function showAdventParty() {
+        await adventSync();
+        const ms = memberList(), G = Object.fromEntries(ms.map(m => [m.id, adventGuesses(m.id)]));
+        const pairs = [];
+        const score = ms.map(m => {
+          const days = adventDays(m.id), ans = days.filter(d => G[m.id][d]), hit = ans.filter(d => G[m.id][d] === adventPick(d).mid).length;
+          ms.filter(o => o.id !== m.id).forEach(o => { const ds = ans.filter(d => adventPick(d).mid === o.id); if (ds.length >= 3) pairs.push({ who: m, of: o, rate: ds.filter(d => G[m.id][d] === o.id).length / ds.length }); });
+          return `<div class="flex items-center justify-between py-1"><b>${escapeHtml(m.display_name)}</b><span>${ans.length ? `${ans.length}문장 중 💗 ${hit}` : "아직 안 풀었어요"}</span></div>`;
+        }).join("");
+        const top = pairs.length ? Math.max(...pairs.map(x => x.rate)) : 0, best = top > 0 ? pairs.filter(x => x.rate === top).slice(0, 3) : [];
+        const talk = Array.from({length:ADVENT_LAST-1},(_,i)=>i+1).map(d => { const pk = adventPick(d); if (!pk) return null;
+          const others = ms.filter(m => m.id !== pk.mid); if (others.some(m => !G[m.id][d])) return null;
+          return { pk, hit: others.filter(m => G[m.id][d] === pk.mid).length, n: others.length }; }).filter(x => x && x.hit < x.n).sort((a, b) => a.hit - b.hit).slice(0, 3);
+        partyPop(`<p class="text-[11px] font-bold tracking-[0.22em] opacity-75">🎄 12월 문장 달력</p><p class="mt-2 text-xl font-black">우리는 서로를<br>얼마나 알까?</p><div class="pp-list">${adventRows ? "" : `<p class="mb-2 text-xs opacity-75">다른 분들 답을 불러오지 못했어요. 닫았다 다시 열어 주세요.</p>`}<div class="pp-q">${score}</div>${best.map(x => `<div class="pp-q star">🔍 <b>${escapeHtml(x.of.display_name)} 문장 감별사</b>: ${escapeHtml(x.who.display_name)}</div>`).join("")}${talk.length ? `<p class="mt-4 text-sm font-bold">🎭 이 문장, 왜 골랐어요?</p>${talk.map(x => `<div class="pp-q">${escapeHtml(x.pk.text)}<div class="mt-1 text-[11px] opacity-70">《${escapeHtml(x.pk.book.title)}》 · 고른 사람 <b>${escapeHtml(memberNameById(x.pk.mid))}</b> · ${x.hit ? "한 사람만 알아봤어요" : "아무도 못 맞혔어요"}</div></div>`).join("")}` : ""}</div><button type="button" class="mt-5 w-full rounded-full bg-white py-3 text-sm font-extrabold text-deep" data-pp-ok>닫기</button>`);
+        recapConfetti();
+      }
+      window.showAdventParty = showAdventParty;
       // 이 기기에서 아직 못 본 '열림'만 한 번 띄운다. 다시 열면(시각이 바뀌면) 또 뜬다. 6시간 지난 건 조용히 넘긴다
       function partyCelebrateNew() {
         if (!partyOk || !isGatePassed || !currentMemberId) return;
         let seen = []; try { seen = JSON.parse(localStorage.getItem(PARTY_SEEN_KEY) || "[]"); } catch (e) {}
-        const fresh = ["recap", "reading"].map(k => ({ k, at: partyOpenAt(k) })).filter(x => x.at && !seen.includes(`${x.k}@${x.at}`));
+        const fresh = ["calendar", "recap", "reading"].map(k => ({ k, at: partyOpenAt(k) })).filter(x => x.at && !seen.includes(`${x.k}@${x.at}`));
         if (!fresh.length) return;
         try { localStorage.setItem(PARTY_SEEN_KEY, JSON.stringify([...seen, ...fresh.map(x => `${x.k}@${x.at}`)].slice(-20))); } catch (e) {}
         const last = fresh.filter(x => Date.now() - new Date(x.at).getTime() < 6 * 36e5).sort((a, b) => String(a.at).localeCompare(String(b.at))).pop();
         if (!last) return;
-        setTimeout(() => { if (document.getElementById("recap")) return; last.k === "recap" ? showRecapArrived() : showReadAloud(); }, 300);
+        setTimeout(() => { if (document.getElementById("recap")) return; last.k === "recap" ? showRecapArrived() : last.k === "calendar" ? showAdventParty() : showReadAloud(); }, 300);
       }
       async function setPartyStep(k, on) {
         if (currentMemberId !== "chloe" || !partyOk) return;
         if (on && !partyArmed()) { showToast("12/22(화) 17시부터 열 수 있어요"); return; }
-        const name = { recap: "🎁 리캡", reading: "📖 문장 낭독" }[k];
+        const name = { calendar: "🎄 문장 달력 결과", recap: "🎁 리캡", reading: "📖 문장 낭독" }[k];
         const msg = on ? `${name}을 모두에게 열까요?\n누르는 순간 모두의 화면에 떠요.` : `${name}을 닫을까요?\n다시 열면 모두의 화면에 또 떠요.`;
         if (!(await appConfirm(msg, { ok: on ? "모두에게 열기" : "닫기", danger: !on }))) return;
         if (!applied(await sb.from("party_steps").update({ opened_at: on ? new Date().toISOString() : null }).eq("id", `${RECAP_YEAR}-${k}`).select())) { showToast("반영되지 않았어요. 다시 눌러 주세요"); return; }
@@ -1929,12 +1950,15 @@
         const st = quizLoad(), quizDone = st.q >= QUIZ.length, aw = awardsCache.filter(a => a.year === RECAP_YEAR), awLeft = aw.filter(a => !a.revealed_at).length, dn = partyDoneGet();
         const armed = partyArmed(), lockNote = `<span class="shrink-0 text-[11px] text-deep/40">당일 17시~</span>`;
         const openBtn = k => !partyOk ? `<span class="shrink-0 text-[11px] text-deep/40">${k === "recap" ? "20시 자동 공개" : "연결 안 됨"}</span>`
+          : !(`${RECAP_YEAR}-${k}` in partyCache) ? `<span class="shrink-0 text-[11px] text-deep/40">준비 전</span>`
           : partyOpenAt(k) ? `<span class="shrink-0 text-xs text-sage font-semibold">✓ 열림 <button type="button" class="ml-1 text-deep/40 underline" data-party-close="${k}">닫기</button></span>`
           : armed ? `<button type="button" class="btn-primary shrink-0 !px-3 !py-1.5 !text-xs" data-party-open="${k}">모두에게 열기</button>` : lockNote;
         const doneBtn = k => `<button type="button" class="${dn[k] ? "text-xs text-sage font-semibold" : "btn-ghost !px-3 !py-1.5 !text-xs"} shrink-0" data-party-done="${k}">${dn[k] ? "✓ 끝냄" : "끝냄"}</button>`;
         const steps = [
           { k: "quiz", t: "🎯 표지 퀴즈", d: "내 폰으로 진행해요 · 다른 화면엔 안 떠요", done: quizDone,
             act: `<button type="button" class="${quizDone ? "btn-ghost" : "btn-primary"} shrink-0 !px-3 !py-1.5 !text-xs" onclick="openQuiz()">${quizDone ? "결과" : st.q || st.stage ? `${st.q + 1}번부터` : "시작"}</button>` },
+          { k: "calendar", t: "🎄 문장 달력 결과 발표", d: "모두의 화면에 누가 누구를 잘 아는지 떠요 · 안 맞은 문장은 고른 사람이 이유 한마디", done: !!partyOpenAt("calendar"), act: openBtn("calendar"),
+            extra: "", after: partyOpenAt("calendar") ? `<button type="button" class="text-[11px] text-deep/45 underline" onclick="showAdventParty()">결과 다시 보기</button>` : "" },
           { k: "recap", t: "🎁 리캡 오픈", d: "모두의 화면에 「리캡이 도착했어요」 창이 떠요 · 음악이 나와요", done: partyOk ? !!partyOpenAt("recap") : recapIsOpen(), act: openBtn("recap"),
             extra: `<button type="button" class="text-[11px] text-deep/45 underline" onclick="openRecap()">내 리캡 미리 보기</button>` },
           { k: "reading", t: "📖 문장 낭독", d: "각자 폰에 자기 문장 목록이 떠요 · 하나씩 골라 읽기", done: !!partyOpenAt("reading"), act: openBtn("reading"),
@@ -1943,7 +1967,7 @@
           { k: "book", t: "📚 2027 첫 책 발표", d: `확정된 다음 책을 함께 축하해요 · ${escapeHtml(memberNameById(nextGuideId()) || "길잡이")}님이 고른 이유 한마디 · 끝나면 체크`, done: !!dn.book, act: doneBtn("book") },
         ];
         const now = steps.findIndex(x => !x.done), left = steps.filter(x => !x.done).length;
-        const li = steps.map((x, i) => `<li class="party-step rounded-xl border border-deep/10 bg-white/85 px-3 py-2.5${i === now ? " now" : ""}"><div class="flex items-center justify-between gap-2"><div class="min-w-0"><p class="text-sm font-bold text-deep${x.done ? " opacity-50" : ""}"><span class="text-deep/40">${i + 1}.</span> ${x.t}${i === now ? ` <span class="ml-1 rounded-full bg-[#6c5ce7] px-1.5 py-0.5 text-[10px] font-bold text-white">지금</span>` : ""}</p><p class="mt-0.5 text-[11px] text-deep/50">${x.d}</p></div>${x.act}</div>${x.sub || ""}${x.extra && !x.done ? `<div class="mt-1">${x.extra}</div>` : ""}</li>`).join("");
+        const li = steps.map((x, i) => `<li class="party-step rounded-xl border border-deep/10 bg-white/85 px-3 py-2.5${i === now ? " now" : ""}"><div class="flex items-center justify-between gap-2"><div class="min-w-0"><p class="text-sm font-bold text-deep${x.done ? " opacity-50" : ""}"><span class="text-deep/40">${i + 1}.</span> ${x.t}${i === now ? ` <span class="ml-1 rounded-full bg-[#6c5ce7] px-1.5 py-0.5 text-[10px] font-bold text-white">지금</span>` : ""}</p><p class="mt-0.5 text-[11px] text-deep/50">${x.d}</p></div>${x.act}</div>${x.sub || ""}${x.extra && !x.done ? `<div class="mt-1">${x.extra}</div>` : ""}${x.after ? `<div class="mt-1">${x.after}</div>` : ""}</li>`).join("");
         return `<details id="party-admin" class="mb-6 rounded-2xl border border-gold/30 bg-gold/5 p-4 shadow-sm"${partyAdminOpen ? " open" : ""}><summary class="cursor-pointer text-sm font-extrabold text-deep">🎄 송년회 진행판 <span class="ml-1 text-xs font-medium text-deep/50">관리자만 보여요 · ${left ? `남은 순서 ${left}` : "모두 끝"}</span></summary><p class="mt-2 mb-3 text-xs text-deep/55">${armed ? "위에서부터 하나씩 열어 주세요. 순서를 바꿔도 돼요." : "모두에게 가는 버튼은 12/22(화) 17시부터 눌려요. 그 전엔 미리 보기만 돼요."}</p><ol class="grid gap-2">${li}</ol></details>`;
       }
       function renderAwardsAdmin() {
@@ -2950,10 +2974,10 @@
             if(d.adventAll){adventAll=!adventAll;adventRefresh();return;}
             if(d.adventGuess){const day=+d.day;if(adventLog()[day]||adventLate())return;adventSave(day,d.adventGuess);openModal("advent",{day});adventRefresh();adventSync();if(adventPick(day)?.mid===d.adventGuess)celebrate("💗 딱 맞혔어요!");return;}
             const day=+d.adventDay;if(!(day>=1&&day<=adventDay()))return;
-            const ready=day===31?adventSync():null;
+            const ready=day===ADVENT_LAST?adventSync():null;
             const show=async()=>{await ready;openModal("advent",{day});adventRefresh();};
             if(adventLate()||day in adventLog()){show();return;}
-            adventSave(day,"");advEl.classList.add("tearing");setTimeout(()=>{show();if(day===31)celebrate("🎁 올해도 함께 읽어서 좋았어요!");},600);return;
+            adventSave(day,"");advEl.classList.add("tearing");setTimeout(()=>{show();if(day===ADVENT_LAST)celebrate("🎁 올해도 함께 읽어서 좋았어요!");},600);return;
           }
           // ── 다음 책 엿보기 ──
           const peekEl=t.closest&&t.closest("[data-peek-open],[data-peek-propose],[data-peek-react],[data-peek-whisper-open],[data-peek-whisper],[data-peek-unwhisper],[data-peek-pick],[data-peek-del],[data-peek-drawer],[data-peek-schedule]");
